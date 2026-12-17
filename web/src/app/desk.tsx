@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Answer, Mention, Meta, SIGIL, askStream, getMeta, resetSession } from "./api";
 import Composer from "./composer";
@@ -34,6 +35,11 @@ const stamp = () => Date.now();
 function clock(ms: number): string {
   const t = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+}
+
+function monthDay(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 function shortDate(iso: string): string {
@@ -79,7 +85,8 @@ function leadTeams(text: string, teams: Team[]): Set<string> {
 
 /** Map a result-table label (tricode, full name, city or nickname) to a tricode. */
 function toTricode(label: string, teams: Team[]): string | null {
-  const l = label.trim().toLowerCase();
+  // "CHI 1996-97" (a cross-season ranking) -> "CHI"
+  const l = label.trim().toLowerCase().replace(/\s+\d{4}-\d{2}$/, "");
   const tm = teams.find(
     (x) => [x.team, x.full_name, x.nickname, x.city].some((n) => n.toLowerCase() === l),
   );
@@ -417,32 +424,32 @@ export default function Desk() {
   return (
     <div className={s.shell}>
       <header className={s.masthead}>
-        <div className={s.brand}>
-          <span className={s.mark} aria-hidden="true" />
-          <h1>Beyond the Box</h1>
-        </div>
+        <h1 className={s.brandH}>
+          <button type="button" className={s.brand} onClick={newConversation}
+            title="Home">
+            <span className={s.mark} aria-hidden="true" />
+            <span className={s.brandText}>Beyond the Box</span>
+          </button>
+        </h1>
         <div className={s.dateline}>
           {meta ? (
-            <>
-              <span>
-                Current season <strong>{meta.current_season}</strong>
-              </span>
-              {current && <span>{current.games} games through {shortDate(current.through)}</span>}
-              {regular.length > 0 && (
-                <span>
-                  {regular[0].season} to {regular[regular.length - 1].season}, regular season and playoffs
-                </span>
-              )}
-            </>
+            <span>
+              {regular.length > 0 && <>{regular[0].season} to today</>}
+              {current && <> · updated {monthDay(current.through)}</>}
+            </span>
           ) : metaError ? (
             <span className={s.offline}>API offline. Start it with make api</span>
           ) : (
             <span>Loading coverage…</span>
           )}
+          <Link href="/how-it-works" className={s.howLink}>
+            How it works
+          </Link>
         </div>
         {turns.length > 0 && (
-          <button type="button" className={s.newBtn} onClick={newConversation}>
-            New conversation
+          <button type="button" className={s.newBtn} onClick={newConversation}
+            title="Back to the start page (starts a new conversation)">
+            <span aria-hidden="true">⌂</span> Home
           </button>
         )}
       </header>

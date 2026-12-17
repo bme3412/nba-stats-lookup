@@ -205,8 +205,10 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
 - `Agent.ask(q, on_event=...)` emits progress labels.
 - `web/` (Next.js 16, App Router), titled "Beyond the Box": one client page (`src/app/desk.tsx`) that calls the API directly
   (`NEXT_PUBLIC_API_URL`, default http://127.0.0.1:8000; CORS allows localhost:3000). It shows the
-  answer, a chart picked from the result table's shape (`src/app/chart.tsx`), the table, metric
-  definitions and caveats, and the SQL.
+  answer, a chart picked from the result table's shape (`src/app/chart.tsx`: ranked horizontal
+  bars by default; a line for seasons in order; a dumbbell when two columns measure the same
+  thing, such as this season vs last or on vs off), the table, metric definitions and caveats,
+  and the SQL. `/how-it-works` explains the pipeline (Mermaid diagram).
   This Next.js version differs from older ones: read `web/node_modules/next/dist/docs/` first.
 
 ## Layout

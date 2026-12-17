@@ -1,11 +1,12 @@
 "use client";
 
 // Picks a chart for an answer's result table and draws it as SVG.
-//   seasons/dates down the rows          -> line (one line per team for up to 4 teams)
-//   one row per category                 -> ranked horizontal bars from zero
-//   ... values in a narrow positive band -> dot plot on a non-zero axis (bars would hide the gaps)
-//   ... positive and negative values     -> bars either side of zero, two colors
-//   one row, no number, or too many rows -> no chart (the table carries it)
+//   one row per team / player / category -> ranked horizontal bars from zero (the default)
+//   ... positive and negative values      -> bars either side of zero, two colors
+//   ... two comparable values per row      -> dumbbell (this season vs last, on vs off,
+//                                             offense vs defense): two dots joined by a line
+//   seasons/dates down the rows            -> line (one line per team for up to 4 teams)
+//   one row, no number, or too many rows   -> no chart (the table carries it)
 // Colors validated on the page surface #f5f1e8 (dataviz validate_palette.js).
 
 import { useEffect, useRef, useState } from "react";
@@ -27,20 +28,48 @@ type LineSpec = {
   series: { name: string; values: (number | null)[] }[];
 };
 type BarSpec = {
-  kind: "bar" | "dot";
+  kind: "bar";
   metric: string;
   labelName: string;
   labels: string[];
   values: number[];
 };
-type Spec = LineSpec | BarSpec;
+type DumbbellSpec = {
+  kind: "dumbbell";
+  measure: string; // what both columns measure, e.g. "ppp after tov"
+  labelName: string;
+  labels: string[];
+  from: { name: string; values: number[] };
+  to: { name: string; values: number[] };
+};
+type Spec = LineSpec | BarSpec | DumbbellSpec;
 
 const ID_RE = /(^|_)id$|^possession_num$/i;
-const SAMPLE_RE = /^(n|gp|games?|games_played|count|poss|possessions)$|sample/i;
+const SAMPLE_RE = /^(n|gp|games?|games_played|count|poss|possessions)$|sample|^poss_|_poss$/i;
+// Bookkeeping columns: never the plotted measure.
+const AUX_RE = /(^|_)(rank|rk|rnk)(_|$)|^n_|^change$|^diff|delta|_change$|^seasons?$/i;
+// Words that tell two columns apart while they measure the same thing.
+const PAIR_WORDS = new Set(["this", "last", "prev", "previous", "current", "now", "then", "on",
+  "off", "before", "after", "with", "without", "offense", "defense", "offensive", "defensive",
+  "def", "season", "yr", "year", "court", "floor"]);
+const OLDER_WORDS = /(^|_)(last|prev|previous|before|then|off|without)(_|$)/i;
 const TIME_NAME_RE = /^(season|game_date|date|month|year)$/i;
 const TIME_VALUE_RE = /^\d{4}-\d{2}(-\d{2})?/;
 
 const isNum = (v: Cell): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** What a column measures once the words that distinguish a pair are removed. */
+function measureKey(name: string): string {
+  return name.toLowerCase().split(/[^a-z0-9]+/)
+    .filter((w) => w && !PAIR_WORDS.has(w) && !/^\d+$/.test(w)).join("_");
+}
+
+function olderFirst(a: string, b: string): [string, string] {
+  const year = (s: string) => Number((s.match(/(19|20)\d{2}/) ?? ["0"])[0]);
+  if (year(a) && year(b) && year(a) !== year(b)) return year(a) < year(b) ? [a, b] : [b, a];
+  if (OLDER_WORDS.test(b) && !OLDER_WORDS.test(a)) return [b, a];
+  return [a, b];
+}
 
 export function pickChart(columns: string[], rows: Cell[][]): Spec | null {
   if (rows.length < 2 || !columns.length) return null;
@@ -51,10 +80,20 @@ export function pickChart(columns: string[], rows: Cell[][]): Spec | null {
     (j) => col(j).every((v) => v === null || isNum(v)) && col(j).some(isNum),
   );
   const varying = (j: number) => distinct(j) > 1;
-  const metrics = numeric.filter((j) => varying(j) && !ID_RE.test(columns[j]));
+  const metrics = numeric.filter(
+    (j) => varying(j) && !ID_RE.test(columns[j]) && !AUX_RE.test(columns[j]),
+  );
   if (!metrics.length) return null;
-  const m = metrics.find((j) => !SAMPLE_RE.test(columns[j])) ?? metrics[0];
-  const text = idx.filter((j) => !numeric.includes(j) && varying(j));
+  const measures = metrics.filter((j) => !SAMPLE_RE.test(columns[j]));
+  // The measure the rows are ranked by (sorted down the table), else the first one.
+  const monotonic = (j: number) => {
+    const v = col(j).filter(isNum);
+    return v.length >= 2 && (v.every((x, i) => i === 0 || x <= v[i - 1]) ||
+      v.every((x, i) => i === 0 || x >= v[i - 1]));
+  };
+  const sortedBy = rows.length >= 3 ? measures.find(monotonic) : undefined;
+  const m = sortedBy ?? measures[0] ?? metrics[0];
+  const text = idx.filter((j) => !numeric.includes(j) && varying(j) && !ID_RE.test(columns[j]));
 
   const time = text.find(
     (j) =>
@@ -67,11 +106,17 @@ export function pickChart(columns: string[], rows: Cell[][]): Spec | null {
     const key = (r: Cell[], sj?: number) => `${r[time]}|${sj === undefined ? "" : r[sj]}`;
     const unique = (sj?: number) => new Set(rows.map((r) => key(r, sj))).size === rows.length;
     let sj: number | undefined;
-    if (!unique()) {
+    let ok = unique();
+    if (!ok) {
       sj = others.find((j) => distinct(j) <= SERIES.length && unique(j));
-      if (sj === undefined) return null;
+      ok = sj !== undefined;
     }
-    if (xs.length >= 3) {
+    // A trend: several seasons in order down the table, one row per season (or per season
+    // and team). A ranking that happens to list different seasons is not a trend.
+    const inOrder = col(time).map(String).every((x, i, arr) => i === 0 || x >= arr[i - 1]) ||
+      col(time).map(String).every((x, i, arr) => i === 0 || x <= arr[i - 1]);
+    if (ok && inOrder && xs.length >= 3 &&
+        xs.length === rows.length / (sj === undefined ? 1 : distinct(sj))) {
       const names = sj === undefined ? [columns[m]] : [...new Set(col(sj).map(String))];
       const series = names.map((name) => ({
         name,
@@ -84,31 +129,81 @@ export function pickChart(columns: string[], rows: Cell[][]): Spec | null {
     }
   }
 
-  // categorical: the first text column that names each row once
-  const label = text.find((j) => distinct(j) === rows.length && !ID_RE.test(columns[j]));
-  if (label === undefined || rows.length > MAX_CATEGORIES) return null;
+  // Categorical. Label each row by the first text column that names it once, else by all
+  // text columns together ("OKC 2024-25"), the season last.
+  if (rows.length > MAX_CATEGORIES) return null;
+  let labelName: string;
+  let labelOf: (r: Cell[]) => string;
+  // Several name columns that each describe the row (rebounder and shooter): use them all.
+  const names = text.filter((j) => j !== time && !/^(team|opponent|tm|opp)$/i.test(columns[j]));
+  // A season alone is no label when a team or name column is there too ("OKC 2024-25").
+  const single = names.length >= 2 ? undefined
+    : text.find((j) => distinct(j) === rows.length && (j !== time || text.length === 1));
+  if (single === undefined && names.length >= 2 &&
+      new Set(rows.map((r) => names.map((j) => r[j]).join(" · "))).size === rows.length) {
+    labelName = names.map((j) => columns[j]).join(" · ");
+    labelOf = (r) => names.map((j) => String(r[j])).join(" · ");
+  } else if (single !== undefined && (time === undefined || single === time)) {
+    labelName = columns[single];
+    labelOf = (r) => String(r[single]);
+  } else if (single !== undefined && time !== undefined) {
+    // seasons vary across the rows too: keep them in the label ("OKC 2024-25")
+    labelName = `${columns[single]} ${columns[time]}`;
+    labelOf = (r) => `${r[single]} ${r[time]}`;
+  } else {
+    const parts = [...text.filter((j) => j !== time), ...(time !== undefined ? [time] : [])];
+    if (!parts.length || new Set(rows.map((r) => parts.map((j) => r[j]).join(" "))).size !== rows.length)
+      return null;
+    labelName = parts.map((j) => columns[j]).join(" ");
+    labelOf = (r) => parts.map((j) => String(r[j])).join(" ");
+  }
+
+  // Two columns that measure the same thing (this season vs last, on vs off, offense vs
+  // defense) on a comparable scale -> dumbbell.
+  for (let a = 0; a < measures.length; a++) {
+    for (let b = a + 1; b < measures.length; b++) {
+      const [ja, jb] = [measures[a], measures[b]];
+      // A table ranked by some other measure is about that measure: bars, not a dumbbell.
+      if (sortedBy !== undefined && sortedBy !== ja && sortedBy !== jb) continue;
+      const k = measureKey(columns[ja]);
+      if (!k || k !== measureKey(columns[jb])) continue;
+      const kept = rows.filter((r) => isNum(r[ja]) && isNum(r[jb]));
+      if (kept.length < 2) continue;
+      const mean = (j: number) => kept.reduce((acc, r) => acc + Math.abs(r[j] as number), 0) / kept.length;
+      const ratio = mean(ja) / (mean(jb) || 1);
+      if (ratio < 1 / 3 || ratio > 3) continue;
+      const [fromName, toName] = olderFirst(columns[ja], columns[jb]);
+      const jf = columns.indexOf(fromName);
+      const jt = columns.indexOf(toName);
+      return {
+        kind: "dumbbell", measure: k.replace(/_/g, " "), labelName,
+        labels: kept.map(labelOf),
+        from: { name: fromName, values: kept.map((r) => r[jf] as number) },
+        to: { name: toName, values: kept.map((r) => r[jt] as number) },
+      };
+    }
+  }
+
   const kept = rows.filter((r) => isNum(r[m]));
   if (kept.length < 2) return null;
-  const values = kept.map((r) => r[m] as number);
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
-  const narrow = lo > 0 && lo / hi > 0.5;
   return {
-    kind: narrow ? "dot" : "bar",
+    kind: "bar",
     metric: columns[m],
-    labelName: columns[label],
-    labels: kept.map((r) => String(r[label])),
-    values,
+    labelName,
+    labels: kept.map(labelOf),
+    values: kept.map((r) => r[m] as number),
   };
 }
 
 // ---------------------------------------------------------------- helpers
 
-const pretty = (c: string) => c.replace(/_/g, " ");
+// column name -> words; "ppp_after_tov_2025_26" -> "ppp after tov 2025-26"
+const pretty = (c: string) => c.replace(/(\d{4})_(\d{2})(?!\d)/g, "$1-$2").replace(/_/g, " ");
 
 export function fmtNum(v: number): string {
   if (Number.isInteger(v)) return v.toLocaleString("en-US");
-  return String(Number(v.toFixed(2)));
+  // small rates (points per possession 1.301) keep 3 decimals; ratings keep 2
+  return String(Number(v.toFixed(Math.abs(v) < 10 ? 3 : 2)));
 }
 
 function niceTicks(lo: number, hi: number, count = 5): number[] {
@@ -178,50 +273,44 @@ function Tooltip({ tip }: { tip: Tip | null }) {
 const rowSize = (n: number) => (n > 15 ? { ROW_H: 20, BAR_H: 12 } : { ROW_H: 30, BAR_H: 18 });
 const MUTED = "#b3aa9a"; // de-emphasis: everything that is not the story
 
-const median = (xs: number[]) => {
-  const a = [...xs].sort((p, q) => p - q);
-  return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : 0;
-};
+/** Label column width (up to 45% of the chart) and a fitter that truncates with an ellipsis. */
+function labelLayout(labels: string[], width: number, extra = 0): [number, (l: string) => string] {
+  const CH = 7.6;
+  const want = Math.max(...labels.map((l) => l.length)) * CH + 14;
+  const w = Math.min(want, Math.max(120, width * 0.45 - extra));
+  const max = Math.floor((w - 14) / CH);
+  return [w + extra, (l) => (l.length > max ? `${l.slice(0, Math.max(1, max - 1))}…` : l)];
+}
 
 function Bars({ spec, width, isFocus }: { spec: BarSpec; width: number; isFocus: (label: string) => boolean }) {
   const [tip, setTip] = useState<Tip | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const n = spec.values.length;
   const { ROW_H, BAR_H } = rowSize(n);
-  const labelled = n <= 15; // value at each tip; past that, an axis and the tooltip
+  const labelled = n <= 15; // value at each bar end; past that, the axis and the tooltip
   const v = spec.values;
   const lo = Math.min(...v);
   const hi = Math.max(...v);
-  const dot = spec.kind === "dot";
-  const diverging = !dot && lo < 0;
+  const diverging = lo < 0;
   const down = v.every((x, i) => i === 0 || x <= v[i - 1]);
   const up = v.every((x, i) => i === 0 || x >= v[i - 1]);
   const ranked = n >= 3 && (down || up) && lo !== hi;
 
-  // The story: teams the answer leads with, else the top of a ranking.
+  // The story: rows the answer leads with, else the top of a ranking.
   let focus = new Set(spec.labels.map((l, i) => (isFocus(l) ? i : -1)).filter((i) => i >= 0));
   if (focus.size === 0 || focus.size > 3) focus = new Set(ranked ? [0] : []);
   const emphasis = focus.size > 0;
 
-  // Show the margin (a band from #2 to #1) when the leader stands clear of the pack.
-  const gaps = v.slice(1).map((x, i) => Math.abs(x - v[i]));
-  const standout =
-    ranked && focus.size === 1 && focus.has(0) && n >= 4 && gaps[0] > 0 &&
-    gaps[0] >= 2 * median(gaps.slice(1));
-
   const rankW = ranked ? 26 : 0;
-  const labelW = rankW + Math.min(150, Math.max(...spec.labels.map((l) => l.length)) * 7.6 + 14);
-  let d0: number, d1: number;
-  if (dot) [d0, d1] = niceDomain(lo, hi);
-  else [d0, d1] = [Math.min(0, lo), Math.max(0, hi)];
+  const [labelW, fit] = labelLayout(spec.labels, width, rankW);
+  const [d0, d1] = [Math.min(0, lo), Math.max(0, hi)];
   const padL = diverging && labelled ? 46 : 0;
   const padR = labelled ? 56 : 14;
   const plotX = labelW + padL;
   const plotW = Math.max(60, width - plotX - padR);
   const xs = (x: number) => plotX + ((x - d0) / (d1 - d0 || 1)) * plotW;
-  const axis = !labelled || dot;
-  const ticks = axis ? niceTicks(d0, d1, plotW < 360 ? 3 : 5).filter((t) => t >= d0 && t <= d1) : [];
-  const height = n * ROW_H + (axis ? 24 : 4);
+  const ticks = niceTicks(d0, d1, plotW < 360 ? 3 : 5).filter((t) => t >= d0 && t <= d1);
+  const height = n * ROW_H + 24;
 
   const show = (i: number, el: SVGElement) => {
     const box = el.getBoundingClientRect();
@@ -253,14 +342,11 @@ function Bars({ spec, width, isFocus }: { spec: BarSpec; width: number; isFocus:
             </text>
           </g>
         ))}
-        {!dot && <line x1={xs(0)} x2={xs(0)} y1={0} y2={n * ROW_H} className={s.baseline} />}
         {v.map((x, i) => {
           const y = i * ROW_H + (ROW_H - BAR_H) / 2;
           const cy = i * ROW_H + ROW_H / 2;
           const on = focus.has(i);
           const color = diverging ? (x < 0 ? NEG : POS) : emphasis && !on ? MUTED : ACCENT;
-          const r = dot ? (on && emphasis ? 7 : 5) : 0;
-          const tipX = dot ? xs(x) + r + 6 : x < 0 ? xs(x) - 6 : xs(x) + 6;
           return (
             <g key={i} tabIndex={0} className={s.mark} data-dim={hover !== null && hover !== i ? "" : undefined}
               onPointerEnter={(e) => show(i, e.currentTarget)} onPointerLeave={hide}
@@ -273,22 +359,107 @@ function Bars({ spec, width, isFocus }: { spec: BarSpec; width: number; isFocus:
               )}
               <text x={labelW - 10} y={cy} className={on && emphasis ? s.catStrong : s.cat}
                 textAnchor="end" dominantBaseline="central">
-                {spec.labels[i]}
+                {fit(spec.labels[i])}
               </text>
-              {dot && <line x1={plotX} x2={plotX + plotW} y1={cy} y2={cy} className={s.guide} />}
-              {dot && i === 0 && standout && (
-                <rect x={Math.min(xs(v[0]), xs(v[1]))} y={cy - 5} width={Math.abs(xs(v[0]) - xs(v[1]))}
-                  height={10} rx={5} className={s.gapBand} />
-              )}
-              {dot ? (
-                <circle cx={xs(x)} cy={cy} r={r} fill={color} className={s.ring} />
-              ) : (
-                <path d={barPath(xs(0), xs(x), y, BAR_H)} fill={color} />
-              )}
+              <path d={barPath(xs(0), xs(x), y, BAR_H)} fill={color} />
               {labelled && (
-                <text x={tipX} y={cy} className={on && emphasis ? s.valueStrong : s.value}
-                  dominantBaseline="central" textAnchor={!dot && x < 0 ? "end" : "start"}>
+                <text x={x < 0 ? xs(x) - 6 : xs(x) + 6} y={cy}
+                  className={on && emphasis ? s.valueStrong : s.value}
+                  dominantBaseline="central" textAnchor={x < 0 ? "end" : "start"}>
                   {fmtNum(x)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        <line x1={xs(0)} x2={xs(0)} y1={0} y2={n * ROW_H} className={s.baseline} />
+      </svg>
+      <Tooltip tip={tip} />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- dumbbell
+
+const FROM = "#257de0"; // the earlier / "off" / first value
+const TO = ACCENT; //      the later / "on" / second value
+
+function Dumbbell({ spec, width, isFocus }: { spec: DumbbellSpec; width: number; isFocus: (label: string) => boolean }) {
+  const [tip, setTip] = useState<Tip | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const n = spec.labels.length;
+  const ROW_H = n > 15 ? 22 : 30;
+  const a = spec.from.values;
+  const b = spec.to.values;
+  const all = [...a, ...b];
+  const [d0, d1] = niceDomain(Math.min(...all), Math.max(...all));
+  const focus = new Set(spec.labels.map((l, i) => (isFocus(l) ? i : -1)).filter((i) => i >= 0));
+  const [labelW, fit] = labelLayout(spec.labels, width);
+  const padR = n <= 15 ? 56 : 14;
+  const plotX = labelW;
+  const plotW = Math.max(60, width - plotX - padR);
+  const xs = (x: number) => plotX + ((x - d0) / (d1 - d0 || 1)) * plotW;
+  const ticks = niceTicks(d0, d1, plotW < 360 ? 3 : 5).filter((t) => t >= d0 && t <= d1);
+  const height = n * ROW_H + 24;
+
+  const show = (i: number, el: SVGElement) => {
+    const box = el.getBoundingClientRect();
+    const host = el.ownerSVGElement!.getBoundingClientRect();
+    setHover(i);
+    const d = b[i] - a[i];
+    setTip({
+      x: Math.min(box.right - host.left + 8, width - 190),
+      y: box.top - host.top - 6,
+      title: spec.labels[i],
+      rows: [
+        { key: FROM, value: fmtNum(a[i]), name: pretty(spec.from.name) },
+        { key: TO, value: fmtNum(b[i]), name: pretty(spec.to.name) },
+        { value: `${d >= 0 ? "+" : "−"}${fmtNum(Math.abs(Number(d.toFixed(3))))}`, name: "difference" },
+      ],
+    });
+  };
+  const hide = () => {
+    setHover(null);
+    setTip(null);
+  };
+
+  return (
+    <>
+      <ul className={s.legend}>
+        <li><span className={s.dotKey} style={{ background: FROM }} />{pretty(spec.from.name)}</li>
+        <li><span className={s.dotKey} style={{ background: TO }} />{pretty(spec.to.name)}</li>
+      </ul>
+      <svg width={width} height={height} role="img"
+        aria-label={`${spec.measure} by ${pretty(spec.labelName)}, ${pretty(spec.from.name)} to ${pretty(spec.to.name)}: ${spec.labels
+          .map((l, i) => `${l} ${fmtNum(a[i])} to ${fmtNum(b[i])}`)
+          .join(", ")}`}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={xs(t)} x2={xs(t)} y1={0} y2={n * ROW_H} className={s.grid} />
+            <text x={xs(t)} y={n * ROW_H + 16} className={s.tick} textAnchor="middle">
+              {fmtNum(t)}
+            </text>
+          </g>
+        ))}
+        {spec.labels.map((label, i) => {
+          const cy = i * ROW_H + ROW_H / 2;
+          const on = focus.has(i);
+          return (
+            <g key={i} tabIndex={0} className={s.mark} data-dim={hover !== null && hover !== i ? "" : undefined}
+              onPointerEnter={(e) => show(i, e.currentTarget)} onPointerLeave={hide}
+              onFocus={(e) => show(i, e.currentTarget)} onBlur={hide}>
+              <rect x={0} y={i * ROW_H} width={width} height={ROW_H} fill="transparent" />
+              <text x={labelW - 10} y={cy} className={on ? s.catStrong : s.cat}
+                textAnchor="end" dominantBaseline="central">
+                {fit(label)}
+              </text>
+              <line x1={xs(a[i])} x2={xs(b[i])} y1={cy} y2={cy} className={s.connector} />
+              <circle cx={xs(a[i])} cy={cy} r={5.5} fill={FROM} className={s.ring} />
+              <circle cx={xs(b[i])} cy={cy} r={5.5} fill={TO} className={s.ring} />
+              {n <= 15 && (
+                <text x={Math.max(xs(a[i]), xs(b[i])) + 11} y={cy} className={on ? s.valueStrong : s.value}
+                  dominantBaseline="central">
+                  {fmtNum(b[i])}
                 </text>
               )}
             </g>
@@ -458,8 +629,10 @@ export default function AnswerChart({
   const title =
     spec.kind === "line"
       ? `${pretty(spec.metric)} by ${pretty(spec.xName)}`
-      : `${pretty(spec.metric)} by ${pretty(spec.labelName)}`;
-  const note = spec.kind === "dot" ? "Axis does not start at zero." : null;
+      : spec.kind === "dumbbell"
+        ? `${spec.measure} by ${pretty(spec.labelName)}`
+        : `${pretty(spec.metric)} by ${pretty(spec.labelName)}`;
+  const note = spec.kind === "dumbbell" ? "Axis does not start at zero." : null;
   return (
     <figure className={s.figure}>
       <figcaption>
@@ -468,7 +641,13 @@ export default function AnswerChart({
       </figcaption>
       <div ref={ref} className={s.plot}>
         {width > 0 &&
-          (spec.kind === "line" ? <Lines spec={spec} width={width} /> : <Bars spec={spec} width={width} isFocus={isFocus} />)}
+          (spec.kind === "line" ? (
+            <Lines spec={spec} width={width} />
+          ) : spec.kind === "dumbbell" ? (
+            <Dumbbell spec={spec} width={width} isFocus={isFocus} />
+          ) : (
+            <Bars spec={spec} width={width} isFocus={isFocus} />
+          ))}
       </div>
     </figure>
   );

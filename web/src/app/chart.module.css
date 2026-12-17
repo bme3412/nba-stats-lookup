@@ -95,8 +95,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-.gapBand {
-  fill: var(--accent-soft);
+.connector {
+  stroke: var(--rule);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.dotKey {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
 }
 
 .value {
