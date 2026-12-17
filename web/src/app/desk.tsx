@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Answer, Meta, askStream, getMeta, resetSession } from "./api";
+import AnswerChart from "./chart";
 import s from "./page.module.css";
 
 type Step = { label: string; at: number };
@@ -55,6 +56,32 @@ function Prose({ text }: { text: string }) {
       ))}
     </>
   );
+}
+
+type Team = Meta["teams"][number];
+const SHARED_CITIES = new Set(["Los Angeles", "New York"]);
+
+/** Tricodes of the teams named in the answer's first sentence (its lead). */
+function leadTeams(text: string, teams: Team[]): Set<string> {
+  const first = text.split(/(?<=[.!?])\s/)[0] ?? "";
+  const out = new Set<string>();
+  for (const tm of teams) {
+    const names = [tm.full_name, tm.nickname, ...(SHARED_CITIES.has(tm.city) ? [] : [tm.city])];
+    const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const byName = new RegExp(`(?<![\\w])(${names.map(esc).join("|")})(?![\\w])`, "i");
+    const byCode = new RegExp(`(?<![\\w])${tm.team}(?![\\w])`);
+    if (byName.test(first) || byCode.test(first)) out.add(tm.team);
+  }
+  return out;
+}
+
+/** Map a result-table label (tricode, full name, city or nickname) to a tricode. */
+function toTricode(label: string, teams: Team[]): string | null {
+  const l = label.trim().toLowerCase();
+  const tm = teams.find(
+    (x) => [x.team, x.full_name, x.nickname, x.city].some((n) => n.toLowerCase() === l),
+  );
+  return tm ? tm.team : null;
 }
 
 function fmt(v: unknown): string {
@@ -142,9 +169,10 @@ function PlayByPlay({ turn, now }: { turn: Turn; now: number }) {
   );
 }
 
-function TurnView({ turn, now, onAsk, busy }: { turn: Turn; now: number; onAsk: (q: string) => void; busy: boolean }) {
+function TurnView({ turn, now, teams }: { turn: Turn; now: number; teams: Team[] }) {
   const a = turn.answer;
   const failed = a ? a.all_queries.filter((q) => q.error) : [];
+  const lead = a ? leadTeams(a.answer, teams) : new Set<string>();
   return (
     <article className={s.turn}>
       <h2 className={s.question}>{turn.question}</h2>
@@ -170,6 +198,15 @@ function TurnView({ turn, now, onAsk, busy }: { turn: Turn; now: number; onAsk: 
               ))}
             </ul>
           )}
+
+          <AnswerChart
+            columns={a.columns}
+            rows={a.rows}
+            isFocus={(label) => {
+              const code = toTricode(label, teams);
+              return code !== null && lead.has(code);
+            }}
+          />
 
           <ResultTable a={a} />
 
@@ -203,16 +240,6 @@ function TurnView({ turn, now, onAsk, busy }: { turn: Turn; now: number; onAsk: 
             </details>
           )}
 
-          {a.follow_ups.length > 0 && (
-            <div className={s.follow}>
-              <span className={s.followLabel}>Next</span>
-              {a.follow_ups.map((q) => (
-                <button key={q} type="button" disabled={busy} onClick={() => onAsk(q)}>
-                  {q}
-                </button>
-              ))}
-            </div>
-          )}
         </>
       )}
     </article>
@@ -292,6 +319,39 @@ export default function Desk() {
     (c) => c.season === meta.current_season && c.season_type === "Regular Season",
   );
 
+  const composer = (
+    <form
+      className={`${s.composer} ${turns.length === 0 ? s.composerTop : ""}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        ask(draft);
+      }}
+    >
+      <label htmlFor="q" className={s.srOnly}>
+        Question
+      </label>
+      <textarea
+        id="q"
+        ref={input}
+        rows={1}
+        value={draft}
+        maxLength={1000}
+        autoFocus
+        placeholder={turns.length ? "Ask a follow-up…" : "Which team turns the ball over least?"}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            ask(draft);
+          }
+        }}
+      />
+      <button type="submit" disabled={busy || !draft.trim()}>
+        {busy ? "Working" : "Ask"}
+      </button>
+    </form>
+  );
+
   return (
     <div className={s.shell}>
       <header className={s.masthead}>
@@ -328,13 +388,7 @@ export default function Desk() {
       <main className={s.main}>
         {turns.length === 0 ? (
           <section className={s.empty}>
-            <p className={s.kicker}>Possession-level play-by-play, 2021-22 to today</p>
-            <h2 className={s.hero}>Ask a question about NBA teams.</h2>
-            <p className={s.lede}>
-              Claude writes SQL against the warehouse and shows you the table, the query and the
-              definition of every metric it used. With no season named, it answers for{" "}
-              {meta?.current_season ?? "the current season"}, regular season.
-            </p>
+            {composer}
             <div className={s.examples}>
               {EXAMPLES.map((q) => (
                 <button key={q} type="button" onClick={() => ask(q)}>
@@ -344,41 +398,12 @@ export default function Desk() {
             </div>
           </section>
         ) : (
-          turns.map((t) => <TurnView key={t.id} turn={t} now={now} onAsk={ask} busy={busy} />)
+          turns.map((t) => <TurnView key={t.id} turn={t} now={now} teams={meta?.teams ?? []} />)
         )}
         <div ref={bottom} />
       </main>
 
-      <form
-        className={s.composer}
-        onSubmit={(e) => {
-          e.preventDefault();
-          ask(draft);
-        }}
-      >
-        <label htmlFor="q" className={s.srOnly}>
-          Question
-        </label>
-        <textarea
-          id="q"
-          ref={input}
-          rows={1}
-          value={draft}
-          maxLength={1000}
-          autoFocus
-          placeholder={turns.length ? "Ask a follow-up…" : "Which team turns the ball over least?"}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              ask(draft);
-            }
-          }}
-        />
-        <button type="submit" disabled={busy || !draft.trim()}>
-          {busy ? "Working" : "Ask"}
-        </button>
-      </form>
+      {turns.length > 0 && composer}
     </div>
   );
 }

@@ -95,34 +95,7 @@
 }
 
 .empty {
-  padding: 64px 0 24px;
-}
-
-.kicker {
-  font-family: var(--font-display-stack);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  font-size: 14px;
-  color: var(--accent);
-  margin-bottom: 10px;
-}
-
-.hero {
-  font-family: var(--font-display-stack);
-  font-weight: 700;
-  font-size: clamp(44px, 7vw, 72px);
-  line-height: 0.95;
-  text-transform: uppercase;
-  max-width: 14ch;
-  margin-bottom: 20px;
-}
-
-.lede {
-  max-width: 56ch;
-  color: var(--ink-soft);
-  font-size: 19px;
-  margin-bottom: 36px;
+  padding: 40px 0 24px;
 }
 
 .examples {
@@ -405,45 +378,6 @@
   border-color: #efe9dc;
 }
 
-/* ---------- follow-ups ---------- */
-
-.follow {
-  margin-top: 22px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.followLabel {
-  font-family: var(--font-display-stack);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 13px;
-  color: var(--accent);
-  margin-right: 4px;
-}
-
-.follow button {
-  background: var(--paper-raised);
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  padding: 5px 14px;
-  font-size: 15px;
-  color: var(--ink-soft);
-}
-
-.follow button:hover:not(:disabled) {
-  border-color: var(--ink);
-  color: var(--ink);
-}
-
-.follow button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 /* ---------- composer ---------- */
 
 .composer {
@@ -454,6 +388,13 @@
   align-items: flex-end;
   padding: 14px 0 22px;
   background: linear-gradient(transparent, var(--paper) 18px);
+}
+
+/* on the start page the box sits at the top, under the masthead */
+.composerTop {
+  position: static;
+  padding: 0 0 28px;
+  background: none;
 }
 
 .composer textarea {

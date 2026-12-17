@@ -23,6 +23,7 @@ export type Meta = {
   current_season: string;
   coverage: { season: string; season_type: string; games: number; through: string }[];
   metrics: MetricDef[];
+  teams: { team: string; full_name: string; city: string; nickname: string }[];
 };
 
 export async function getMeta(): Promise<Meta> {

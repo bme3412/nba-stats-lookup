@@ -86,12 +86,14 @@ def meta() -> dict:
         cov = con.execute("""SELECT season, season_type, count(*) AS games,
                                     max(game_date)::VARCHAR AS through
                              FROM games GROUP BY ALL ORDER BY season, season_type""").fetchall()
+        teams = con.execute("SELECT team, full_name, city, nickname FROM teams ORDER BY team").fetchall()
     finally:
         con.close()
     return {
         "current_season": CURRENT_SEASON,
         "coverage": [{"season": s, "season_type": t, "games": g, "through": d}
                      for s, t, g, d in cov],
+        "teams": [{"team": tm, "full_name": f, "city": c, "nickname": n} for tm, f, c, n in teams],
         "metrics": [{"name": m.name, "label": m.label, "definition": m.definition}
                     for m in load_metrics().values()],
     }
