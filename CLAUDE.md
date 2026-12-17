@@ -107,6 +107,23 @@ the feed is provably wrong.
 - `make metrics` writes reports/metrics_league.csv and metrics_vs_box.csv (team-season gaps vs
   official box for points/eFG/3P%/3PA rate/FT rate, which must stay under 0.1).
 
+## Agent (Phase 3)
+- `src/agent/`: `guard.py` (SQL guardrails), `tools.py` (get_schema, list_metrics, run_sql),
+  `agent.py` (the Messages API tool loop), `cli.py`.
+- Model `claude-opus-5-5`, effort `medium`, adaptive thinking. Server-side refusal fallback
+  (`fallbacks: "default"`) and prompt caching are on. Up to 12 tool rounds.
+- Guardrails: read-only DuckDB with external access off and settings locked; sqlglot allows
+  only a single SELECT/WITH/UNION over the allowlisted tables (possessions, team_possessions,
+  games, teams, players, team_box), with no table functions or file paths; automatic
+  LIMIT 200; 20-second timeout via `interrupt()`.
+- Metric macros in run_sql (`{{offensive_rating}}`, `{{points:opponent:per_game}}`, ...) expand to
+  metrics.yaml SQL verbatim. The answer lists the definitions and caveats of the macros its
+  final query used.
+- Defaults: no season means the current season, no season type means Regular Season, and
+  the answer says so. If the final query has no season filter, the answer gets a note.
+- Answer = text + rows of the LAST successful run_sql + its SQL + metric definitions
+  (`Answer.to_dict()` is the JSON contract for the Phase 5 API).
+
 ## Layout
 - `src/etl/`: `download.py` (nba_data bulk), `nba_api_client.py` (cached/paced nba_api),
   `parse_possessions.py` (the possession state machine), `load.py` (Parquet + warehouse +
@@ -124,4 +141,5 @@ the feed is provably wrong.
 ## Commands
 - `make etl`: download (if missing) and build all seasons
 - `make nightly`: pull new current-season games and rebuild 2026-27
+- `make ask Q="..."` (or `make ask` for interactive; follow-ups keep context)
 - `uv run pytest`

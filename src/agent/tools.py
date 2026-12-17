@@ -1,0 +1,164 @@
+"""The agent's three tools: get_schema, list_metrics, run_sql."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from dataclasses import dataclass, field
+
+import duckdb
+
+from src.etl.load import CURRENT_SEASON
+from src.metrics.registry import Metric
+
+from .guard import MAX_ROWS, GuardError, Prepared, Result, execute, prepare
+
+ROWS_SHOWN_TO_MODEL = 60
+
+TOOLS = [
+    {
+        "name": "get_schema",
+        "description": (
+            "Describe the warehouse: every queryable table and view with its columns, types "
+            "and meaning, plus value conventions (season strings, team codes, available "
+            "seasons and date range). Call this before writing SQL."),
+        "input_schema": {"type": "object", "properties": {}, "required": [],
+                         "additionalProperties": False},
+        "strict": True,
+    },
+    {
+        "name": "list_metrics",
+        "description": (
+            "List every named metric from metrics.yaml: name, definition, unit, default "
+            "normalization and caveat. Named metrics must be used in run_sql via macros "
+            "like {{offensive_rating}}; never re-derive their formulas."),
+        "input_schema": {"type": "object", "properties": {}, "required": [],
+                         "additionalProperties": False},
+        "strict": True,
+    },
+    {
+        "name": "run_sql",
+        "description": (
+            "Run one read-only DuckDB SELECT against the warehouse and return the rows. "
+            "Metric macros are expanded first: {{metric}} (team's own value), "
+            "{{metric:opponent}} (what the team allowed), and for count metrics "
+            "{{metric:per_game}}, {{metric:per_100_possessions}} or {{metric:total}}; options "
+            "combine, e.g. {{points:opponent:per_game}}. Macros are aggregates over "
+            f"team_possessions, so use them with GROUP BY. At most {MAX_ROWS} rows are "
+            "returned, and a query is stopped after 20 seconds. The last query you run should "
+            "be the one whose rows answer the question; they are shown to the user."),
+        "input_schema": {
+            "type": "object",
+            "properties": {"sql": {"type": "string",
+                                   "description": "One SELECT statement (CTEs allowed)."}},
+            "required": ["sql"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+]
+
+TABLE_NOTES = {
+    "team_possessions": (
+        "VIEW. One row per possession per team: side='offense' for the team with the ball, "
+        "'defense' for the other. team/opponent are from that team's point of view; "
+        "lineup = that team's five on court, opp_lineup = the opponent's five. Use this for "
+        "all metric macros (GROUP BY team, or no GROUP BY for league-wide)."),
+    "possessions": (
+        "One row per possession (offense_team has the ball). Counts include every shot in "
+        "the possession, including after offensive rebounds. start_reason in made_fg, made_ft, "
+        "def_rebound, turnover, period_start, other. period 5+ = overtime. lineup_off / "
+        "lineup_def are sorted player_id lists; test with list_contains(lineup_off, id). "
+        "There is no per-player shot attribution: who took a shot is not stored."),
+    "games": "One row per game: home/away team, final score, date, pbp_source.",
+    "team_box": (
+        "Official team box score per game and team (pts, fgm, fga, fg3m, oreb, ast, stl, blk, "
+        "tov, pf, plus_minus, wl). Use for wins/losses, records, and box-score stats "
+        "not in possessions (assists, steals, blocks, fouls)."),
+    "teams": "30 teams: team (tricode), full_name, city, nickname.",
+    "players": "player_id -> player_name, first/last season seen in the warehouse.",
+}
+
+
+def get_schema(con: duckdb.DuckDBPyConnection) -> dict:
+    out = {"current_season": CURRENT_SEASON, "tables": {}}
+    for name, note in TABLE_NOTES.items():
+        cols = con.execute(f"DESCRIBE {name}").fetchall()
+        out["tables"][name] = {"about": note,
+                               "columns": {c[0]: c[1] for c in cols}}
+    seasons = con.execute("""SELECT season, season_type, count(*) games, min(game_date),
+                             max(game_date) FROM games GROUP BY ALL ORDER BY 1, 2""").fetchall()
+    out["coverage"] = [
+        {"season": s, "season_type": st, "games": n, "from": str(a), "to": str(b)}
+        for s, st, n, a, b in seasons]
+    out["conventions"] = {
+        "season": "string like '2025-26' (start year, 2-digit end year). Current: "
+                  f"'{CURRENT_SEASON}'.",
+        "season_type": "'Regular Season' or 'Playoffs' (no play-in games).",
+        "team": "official tricodes, e.g. BOS, LAL, GSW, NYK, PHX, BKN. Map names with the "
+                "teams table.",
+        "game_id": "10-character string, e.g. '0022500123'.",
+        "players": "Find ids with players.player_name ILIKE '%name%'.",
+    }
+    return out
+
+
+def list_metrics(metrics: dict[str, Metric]) -> dict:
+    return {"usage": "In run_sql write {{name}} (or {{name:opponent}}, {{name:per_game}}, ...) "
+                     "instead of a formula. Rate metrics (normalize_by none) take only "
+                     ":opponent.",
+            "metrics": [{"name": m.name, "label": m.label, "definition": m.definition,
+                         "unit": m.unit, "normalize_by": m.normalize_by, "caveat": m.caveat}
+                        for m in metrics.values()]}
+
+
+@dataclass
+class QueryRecord:
+    sql_submitted: str
+    sql: str | None = None            # expanded SQL that actually ran
+    columns: list[str] = field(default_factory=list)
+    rows: list[tuple] = field(default_factory=list)
+    truncated: bool = False
+    metrics_used: list[str] = field(default_factory=list)
+    filters_season: bool = False
+    error: str | None = None
+    elapsed_s: float = 0.0
+
+
+def _jsonable(v):
+    if isinstance(v, float):
+        return round(v, 4)
+    if isinstance(v, (dt.date, dt.datetime)):
+        return v.isoformat()
+    if isinstance(v, (list, tuple)):
+        return [_jsonable(x) for x in v]
+    return v
+
+
+def run_sql(con, metrics: dict[str, Metric], sql: str) -> tuple[str, QueryRecord, bool]:
+    """Returns (tool_result_text, record, is_error)."""
+    rec = QueryRecord(sql_submitted=sql)
+    try:
+        p: Prepared = prepare(sql, metrics)
+        rec.sql, rec.metrics_used, rec.filters_season = p.sql, p.metrics_used, p.filters_season
+        r: Result = execute(con, p)
+    except GuardError as e:
+        rec.error = str(e)
+        return f"Rejected: {e}", rec, True
+    except duckdb.Error as e:
+        rec.error = str(e).splitlines()[0]
+        return f"DuckDB error: {e}", rec, True
+    rec.columns, rec.rows, rec.truncated, rec.elapsed_s = r.columns, r.rows, r.truncated, r.elapsed_s
+    payload = {
+        "columns": r.columns,
+        "row_count": len(r.rows),
+        "rows": [[_jsonable(v) for v in row] for row in r.rows[:ROWS_SHOWN_TO_MODEL]],
+    }
+    if len(r.rows) > ROWS_SHOWN_TO_MODEL:
+        payload["note"] = (f"showing first {ROWS_SHOWN_TO_MODEL} of {len(r.rows)} rows; the "
+                           "user sees all of them")
+    if r.truncated:
+        payload["truncated"] = f"result cut at {MAX_ROWS} rows (automatic LIMIT)"
+    if not p.filters_season:
+        payload["warning"] = ("no season/game_date/game_id filter: this spans every season "
+                              "in the warehouse")
+    return json.dumps(payload), rec, False

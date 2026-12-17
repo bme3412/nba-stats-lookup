@@ -1,4 +1,4 @@
-.PHONY: etl download build nightly test validate metrics
+.PHONY: etl download build nightly test validate metrics ask
 
 etl: download build
 
@@ -19,3 +19,7 @@ test:
 
 metrics:
 	uv run python -m src.metrics.sanity
+
+# make ask Q="Which team has the best net rating?"   (no Q = interactive)
+ask:
+	uv run python -m src.agent.cli $(if $(Q),"$(Q)",-i)
