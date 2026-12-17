@@ -181,7 +181,13 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
   the answer says so. If the final query has no season filter, the answer gets a note.
 - Answer = text + rows of the LAST successful run_sql with purpose 'answer' + its SQL + metric
   definitions + sources (`Answer.to_dict()` is the JSON contract for the Phase 5 API).
-- Sources: `run_sql` takes `purpose` ('answer' | 'sources'). A 'sources' query lists the games
+- Shot charts: `run_sql` purpose 'shot_chart' returns one row per shot (x, y = shots.x_legacy /
+  y_legacy, made, optional series; up to 25,000 rows). `src/agent/shotchart.py` bins them into
+  hexagons and zones computed from coordinates (restricted area, paint, mid-range, corner 3,
+  above the break 3); the model gets only the zone summary, `Answer.to_dict()["shot_chart"]`
+  carries the bins, and the UI draws a half court per series (`web/src/app/shotchart.tsx`).
+  Shots past half court, and near-rim "threes" (missing-location placeholders), are excluded.
+- Sources: `run_sql` takes `purpose` ('answer' | 'sources' | 'shot_chart'). A 'sources' query lists the games
   an answer rests on (game_id column) and is never the answer table. Every game_id returned by
   a successful query is cited (first 25 listed, `sources.total` counts all) with an NBA.com link:
   `/box-score` when the answer query reads only box-score tables, `/play-by-play` when it reads
@@ -210,7 +216,8 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
   answer, a chart picked from the result table's shape (`src/app/chart.tsx`: ranked horizontal
   bars by default; a line for seasons in order; a dumbbell when two columns measure the same
   thing, such as this season vs last or on vs off), the table, metric definitions and caveats,
-  and the SQL. `/how-it-works` explains the pipeline (Mermaid diagram).
+  and the SQL. `/how-it-works` is a short writeup of the data, what happens when you ask, how the numbers
+  are checked, and the limits.
   This Next.js version differs from older ones: read `web/node_modules/next/dist/docs/` first.
 
 ## Deployment (deploy/)

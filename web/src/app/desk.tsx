@@ -7,6 +7,7 @@ import {
 } from "./api";
 import Composer from "./composer";
 import AnswerChart from "./chart";
+import ShotChart from "./shotchart";
 import s from "./page.module.css";
 
 type Step = { label: string; at: number };
@@ -22,13 +23,21 @@ type Turn = {
   finishedAt?: number;
 };
 
-const EXAMPLES = [
-  "How much does Denver's offensive rating drop when Nikola Jokić sits this season?",
-  "Which rebounder-to-shooter duos have made the most threes off offensive rebounds since 2024-25?",
-  "Which teams have come back from 15+ down in the first half to win most often this season?",
-  "Who assists the most corner threes this season, and who is shooting them?",
-  "How does the 1996-97 Bulls' net rating rank among every team since?",
-  "How has the corner three's share of all made threes moved since 1996-97?",
+// Example questions. Tagged ones carry the exact ids a pick from the @ / # list would.
+const DEN: Mention = { kind: "team", id: "DEN", name: "Denver Nuggets" };
+const CHI: Mention = { kind: "team", id: "CHI", name: "Chicago Bulls" };
+const JOKIC: Mention = { kind: "player", id: "203999", name: "Nikola Jokić" };
+const TRAE: Mention = { kind: "player", id: "1629027", name: "Trae Young" };
+const EXAMPLES: { text: string; mentions: Mention[] }[] = [
+  { text: "How much does the @Denver Nuggets' offensive rating drop when #Nikola Jokić sits this season?",
+    mentions: [DEN, JOKIC] },
+  { text: "Which rebounder-to-shooter duos have made the most threes off offensive rebounds since 2024-25?",
+    mentions: [] },
+  { text: "Which teams have come back from 15+ down in the first half to win most often this season?",
+    mentions: [] },
+  { text: "Who is #Trae Young passing corner threes to this season?", mentions: [TRAE] },
+  { text: "How does the 1996-97 @Chicago Bulls' net rating rank among every team since?", mentions: [CHI] },
+  { text: "How has the corner three's share of all made threes moved since 1996-97?", mentions: [] },
 ];
 
 /** Wall-clock stamp for event handlers (kept out of render). */
@@ -37,11 +46,6 @@ const stamp = () => Date.now();
 function clock(ms: number): string {
   const t = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-}
-
-function monthDay(iso: string): string {
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 function shortDate(iso: string): string {
@@ -110,14 +114,15 @@ const GAME_ID_RE = /^\d{10}$/;
 /** The question with its @tags highlighted. */
 function Tagged({ text, mentions }: { text: string; mentions: Mention[] }) {
   if (!mentions.length) return <>{text}</>;
-  const names = mentions.map((m) => `${SIGIL[m.kind]}${m.name}`).sort((a, b) => b.length - a.length);
+  const kindOf = new Map(mentions.map((m) => [`${SIGIL[m.kind]}${m.name}`, m.kind]));
+  const names = [...kindOf.keys()].sort((a, b) => b.length - a.length);
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const parts = text.split(new RegExp(`(${names.map(esc).join("|")})`));
   return (
     <>
       {parts.map((p, i) =>
-        names.includes(p) ? (
-          <span key={i} className={s.tag}>
+        kindOf.has(p) ? (
+          <span key={i} className={kindOf.get(p) === "team" ? s.tagTeam : s.tagPlayer}>
             {p}
           </span>
         ) : (
@@ -261,6 +266,21 @@ function TurnView({ turn, now, teams }: { turn: Turn; now: number; teams: Team[]
       <h2 className={s.question}>
         <Tagged text={turn.question} mentions={turn.mentions} />
       </h2>
+      {turn.mentions.length > 0 && (
+        <p className={s.resolved}>
+          {turn.mentions.map((m, i) => (
+            <span key={m.kind + m.id}>
+              {i > 0 && " · "}
+              <span className={m.kind === "team" ? s.tagTeam : s.tagPlayer}>
+                {SIGIL[m.kind]}
+                {m.name}
+              </span>{" "}
+              → {m.kind === "team" ? m.id : `player ${m.id}`}
+            </span>
+          ))}
+          <span className={s.resolvedNote}> exact ids sent with the question</span>
+        </p>
+      )}
 
       {turn.status === "pending" && <PlayByPlay turn={turn} now={now} />}
 
@@ -284,14 +304,18 @@ function TurnView({ turn, now, teams }: { turn: Turn; now: number; teams: Team[]
             </ul>
           )}
 
-          <AnswerChart
-            columns={a.columns}
-            rows={a.rows}
-            isFocus={(label) => {
-              const code = toTricode(label, teams);
-              return code !== null && lead.has(code);
-            }}
-          />
+          {a.shot_chart ? (
+            <ShotChart data={a.shot_chart} />
+          ) : (
+            <AnswerChart
+              columns={a.columns}
+              rows={a.rows}
+              isFocus={(label) => {
+                const code = toTricode(label, teams);
+                return code !== null && lead.has(code);
+              }}
+            />
+          )}
 
           <ResultTable a={a} />
 
@@ -330,6 +354,53 @@ function TurnView({ turn, now, teams }: { turn: Turn; now: number; teams: Team[]
         </>
       )}
     </article>
+  );
+}
+
+/** 7_270_730 -> "7.3M" */
+function compact(n: number): string {
+  return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n);
+}
+
+/** What is in the warehouse, on the start screen. Figures come from the API. */
+function DataFacts({ meta, first }: { meta: Meta; first?: string }) {
+  const z = meta.sizes;
+  const facts = [
+    {
+      big: String(z.seasons),
+      label: "seasons",
+      text: `${first ?? "1996-97"} (the start of NBA play-by-play) through the current ${meta.current_season} season, regular season and playoffs.`,
+    },
+    {
+      big: compact(z.possessions),
+      label: "possessions",
+      text: "Each with the five players on the floor for both teams, how it started and ended, the score, and every shot, rebound and turnover in it.",
+    },
+    {
+      big: compact(z.shots),
+      label: "shots",
+      text: "With shooter, assister, location and, when it followed an offensive rebound, who grabbed the rebound.",
+    },
+    {
+      big: "Every",
+      label: "box score",
+      text: "Official box scores for every team and player in every game.",
+    },
+  ];
+  return (
+    <section className={s.facts} aria-labelledby="facts-title">
+      <h2 id="facts-title" className={s.factsTitle}>The data</h2>
+      <dl className={s.factGrid}>
+        {facts.map((f) => (
+          <div key={f.label} className={s.fact}>
+            <dt>
+              <span className={s.factBig}>{f.big}</span> <span className={s.factLabel}>{f.label}</span>
+            </dt>
+            <dd>{f.text}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -467,9 +538,6 @@ export default function Desk() {
   }
 
   const regular = meta?.coverage.filter((c) => c.season_type === "Regular Season") ?? [];
-  const current = meta?.coverage.find(
-    (c) => c.season === meta.current_season && c.season_type === "Regular Season",
-  );
 
   const composer = (
     <Composer
@@ -484,6 +552,7 @@ export default function Desk() {
           ? "Ask a follow-up… (@ team, # player)"
           : "Ask anything. Type @ for a team, # for a player"
       }
+      note={remaining !== null ? `${remaining} question${remaining === 1 ? "" : "s"} left today` : undefined}
     />
   );
 
@@ -509,43 +578,46 @@ export default function Desk() {
             <span className={s.brandText}>Beyond the Box</span>
           </button>
         </h1>
-        <div className={s.dateline}>
-          {meta ? (
-            <span>
-              {regular.length > 0 && <>{regular[0].season} to today</>}
-              {current && <> · updated {monthDay(current.through)}</>}
-              {remaining !== null && (
-                <> · {remaining} question{remaining === 1 ? "" : "s"} left today</>
-              )}
-            </span>
-          ) : metaError ? (
-            <span className={s.offline}>API offline. Start it with make api</span>
-          ) : (
-            <span>Loading coverage…</span>
-          )}
+        <nav className={s.nav}>
+          {metaError && <span className={s.offline}>API offline. Start it with make api</span>}
           <Link href="/how-it-works" className={s.howLink}>
             How it works
           </Link>
-        </div>
-        {turns.length > 0 && (
-          <button type="button" className={s.newBtn} onClick={newConversation}
-            title="Back to the start page (starts a new conversation)">
-            <span aria-hidden="true">⌂</span> Home
-          </button>
-        )}
+          {turns.length > 0 && (
+            <button type="button" className={s.newBtn} onClick={newConversation}
+              title="Back to the start page (starts a new conversation)">
+              <span aria-hidden="true">⌂</span> Home
+            </button>
+          )}
+        </nav>
       </header>
 
       <main className={s.main}>
         {turns.length === 0 ? (
           <section className={s.empty}>
+            <div className={s.hero}>
+              <h2 className={s.startTitle}>
+                Ask anything about the NBA since{" "}
+                <span className={s.startYear}>
+                  {(regular[0]?.season ?? "1996-97").replace("-", "–")}.
+                </span>
+              </h2>
+              <p className={s.startSub}>
+                Every answer is built from the play-by-play (each possession, lineup and shot)
+                and comes with the SQL and box scores to check it.
+              </p>
+            </div>
             {composer}
             <div className={s.examples}>
               {EXAMPLES.map((q) => (
-                <button key={q} type="button" onClick={() => ask(q)}>
-                  {q}
+                <button key={q.text} type="button" onClick={() => ask(q.text, q.mentions)}>
+                  <span>
+                    <Tagged text={q.text} mentions={q.mentions} />
+                  </span>
                 </button>
               ))}
             </div>
+            {meta && <DataFacts meta={meta} first={regular[0]?.season} />}
           </section>
         ) : (
           turns.map((t) => <TurnView key={t.id} turn={t} now={now} teams={meta?.teams ?? []} />)

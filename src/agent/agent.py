@@ -48,6 +48,11 @@ with a player on the floor) come from team_possessions with list_contains(lineup
 take ids from players or player_box. Match names with ILIKE and strip_accents (Jokić is stored \
 with the accent). For "per game" player numbers, average over the player's games and show \
 games played; for leaders, say how many games the leader has played.
+- Shot locations: when the question is about where shots come from or shooting by location or \
+zone, also run a query with purpose 'shot_chart' returning one row per shot: x_legacy AS x, \
+y_legacy AS y, made, and, when comparing players or teams, a series column (their names, up to \
+3). It is drawn as a half-court shot chart with zone totals; you get the zone summary back to \
+write from. Keep your answer table to the numbers the chart does not show.
 - Plays: who took a shot, who assisted it, who grabbed the offensive rebound before it, shot \
 location and putbacks come from shots (one row per field-goal attempt). For "off an offensive \
 rebound" use shots_since_oreb = 0 (the first shot after the rebound) and say so.
@@ -125,6 +130,8 @@ class Answer:
             "notes": self.notes,
             "sources": {"kind": self.sources_kind, "total": self.sources_total,
                         "games": self.sources},
+            "shot_chart": next((q.chart for q in reversed(self.queries)
+                                if q.error is None and q.purpose == "shot_chart"), None),
             "all_queries": [{"sql": q.sql or q.sql_submitted, "error": q.error,
                              "rows": len(q.rows), "purpose": q.purpose} for q in self.queries],
             "usage": self.usage,
@@ -163,6 +170,7 @@ class Agent:
             n = len(queries) + 1
             purpose = args.get("purpose", "answer")
             emit(f"Listing source games (query {n})" if purpose == "sources"
+                 else f"Drawing the shot chart (query {n})" if purpose == "shot_chart"
                  else f"Running query {n}")
             text, rec, is_err = run_sql(self.con, self.metrics, args.get("sql", ""), purpose)
             queries.append(rec)

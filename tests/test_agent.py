@@ -254,3 +254,38 @@ def test_entity_search(tmp_path):
     assert search_entities(con, "", "player") == []
     assert search_entities(con, "bos", "player") == []                # kind filters
     assert [e["kind"] for e in search_entities(con, "nikola")] == ["player", "player"]
+
+
+def test_shot_chart_bins_shots_and_returns_a_zone_summary():
+    from src.agent.shotchart import build, zone
+    assert zone(0, 10) == "Restricted area" and zone(-230, 20) == "Corner 3"
+    assert zone(0, 250) == "Above the break 3" and zone(60, 100) == "Paint"
+    assert zone(150, 150) == "Mid-range"
+    rows = [(0, 5, True, "A"), (2, 6, False, "A"), (-230, 10, True, "B"), (0, 900, False, "B")]
+    c = build(["x", "y", "made", "series"], rows)
+    a, b = c["series"]
+    assert (a["att"], a["made"], len(a["hexes"])) == (2, 1, 1)       # same hexagon
+    assert b["att"] == 1 and c["excluded"] == 1                      # the 900 is past half court
+    assert {z["zone"]: z["att"] for z in b["zones"]}["Corner 3"] == 1
+    # a threes chart: the (0, 0) "three" is a missing location, not drawn
+    threes = [(-230, 10, True, "C")] * 20 + [(0, 0, False, "C")]
+    t = build(["x", "y", "made", "series"], threes)
+    assert t["series"][0]["att"] == 20 and t["excluded"] == 1
+
+
+def test_shot_chart_query_is_kept_off_the_answer_table(db):
+    agent = Agent(client=FakeClient([
+        message("tool_use", block("tool_use", id="t1", name="run_sql", input={
+            "sql": "SELECT 0.0 AS x, 10.0 AS y, true AS made FROM games", "purpose": "shot_chart"})),
+        message("tool_use", block("tool_use", id="t2", name="run_sql", input={
+            "sql": "SELECT count(*) AS n FROM games", "purpose": "answer"})),
+        message("end_turn", block("text", text="One shot.")),
+    ]), db_path=db)
+    d = agent.ask("q").to_dict()
+    assert d["columns"] == ["n"] and d["shot_chart"]["series"][0]["att"] == 1
+    bad = Agent(client=FakeClient([
+        message("tool_use", block("tool_use", id="t1", name="run_sql", input={
+            "sql": "SELECT 1 AS x FROM games", "purpose": "shot_chart"})),
+        message("end_turn", block("text", text="x")),
+    ]), db_path=db)
+    assert bad.ask("q").queries[0].error.startswith("a shot_chart query needs")

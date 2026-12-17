@@ -10,9 +10,11 @@ import duckdb
 from src.etl.load import CURRENT_SEASON
 from src.metrics.registry import Metric
 
+from . import shotchart
 from .guard import MAX_ROWS, GuardError, Prepared, Result, execute, prepare
 
 ROWS_SHOWN_TO_MODEL = 60
+SHOT_CHART_MAX_ROWS = 25_000  # a shot_chart query returns shots, binned before anyone sees them
 
 TOOLS = [
     {
@@ -48,13 +50,17 @@ TOOLS = [
             "purpose 'answer' should be the one whose rows answer the question; they are shown "
             "to the user. A query with purpose 'sources' lists the games the answer rests on "
             "(it must return a game_id column); they are cited as NBA.com box score links and "
-            "never shown as the answer table."),
+            "never shown as the answer table. A query with purpose 'shot_chart' returns one row "
+            f"per shot (up to {SHOT_CHART_MAX_ROWS:,}) with columns x, y (shots.x_legacy, "
+            "shots.y_legacy), made, and optionally series (e.g. the player's name, up to 3): it "
+            "is drawn as a half-court shot chart and you get back a zone summary, not the rows."),
         "input_schema": {
             "type": "object",
             "properties": {
                 "sql": {"type": "string", "description": "One SELECT statement (CTEs allowed)."},
-                "purpose": {"type": "string", "enum": ["answer", "sources"],
-                            "description": "'answer' (default work) or 'sources' (games to cite)."},
+                "purpose": {"type": "string", "enum": ["answer", "sources", "shot_chart"],
+                            "description": "'answer' (default work), 'sources' (games to cite) "
+                                           "or 'shot_chart' (shot locations to draw)."},
             },
             "required": ["sql", "purpose"],
             "additionalProperties": False,
@@ -160,7 +166,8 @@ class QueryRecord:
     error: str | None = None
     elapsed_s: float = 0.0
     tables: list[str] = field(default_factory=list)
-    purpose: str = "answer"  # or "sources": lists the games the answer rests on
+    purpose: str = "answer"  # "sources": games the answer rests on; "shot_chart": shots to draw
+    chart: dict | None = None  # shot_chart: hexagons and zone totals (src/agent/shotchart.py)
 
 
 def _jsonable(v):
@@ -176,9 +183,11 @@ def _jsonable(v):
 def run_sql(con, metrics: dict[str, Metric], sql: str,
             purpose: str = "answer") -> tuple[str, QueryRecord, bool]:
     """Returns (tool_result_text, record, is_error)."""
-    rec = QueryRecord(sql_submitted=sql, purpose="sources" if purpose == "sources" else "answer")
+    purpose = purpose if purpose in ("sources", "shot_chart") else "answer"
+    rec = QueryRecord(sql_submitted=sql, purpose=purpose)
     try:
-        p: Prepared = prepare(sql, metrics)
+        p: Prepared = prepare(sql, metrics, max_rows=SHOT_CHART_MAX_ROWS
+                              if purpose == "shot_chart" else MAX_ROWS)
         rec.sql, rec.metrics_used, rec.filters_season = p.sql, p.metrics_used, p.filters_season
         rec.tables = p.tables
         r: Result = execute(con, p)
@@ -189,6 +198,18 @@ def run_sql(con, metrics: dict[str, Metric], sql: str,
         rec.error = str(e).splitlines()[0]
         return f"DuckDB error: {e}", rec, True
     rec.columns, rec.rows, rec.truncated, rec.elapsed_s = r.columns, r.rows, r.truncated, r.elapsed_s
+    if purpose == "shot_chart":
+        try:
+            rec.chart = shotchart.build(r.columns, r.rows)
+        except ValueError as e:
+            rec.error = str(e)
+            return f"Rejected: {e}", rec, True
+        rec.rows = []  # the binned chart is kept; the raw shots are not
+        payload = shotchart.summary(rec.chart)
+        if r.truncated:
+            payload["truncated"] = (f"only the first {SHOT_CHART_MAX_ROWS:,} shots were drawn; "
+                                    "narrow the query (season, shot type) for all of them")
+        return json.dumps(payload), rec, False
     payload = {
         "columns": r.columns,
         "row_count": len(r.rows),

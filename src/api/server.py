@@ -142,10 +142,16 @@ def meta() -> dict:
                              FROM games GROUP BY ALL ORDER BY season, season_type""").fetchall()
         teams = con.execute("SELECT team, full_name, city, nickname FROM teams WHERE is_current "
                             "ORDER BY team").fetchall()
+        sizes = con.execute("""SELECT (SELECT count(*) FROM possessions),
+                                      (SELECT count(*) FROM shots),
+                                      (SELECT count(*) FROM games),
+                                      (SELECT count(DISTINCT season) FROM games)""").fetchone()
     finally:
         con.close()
     return {
         "current_season": CURRENT_SEASON,
+        "sizes": {"possessions": sizes[0], "shots": sizes[1], "games": sizes[2],
+                  "seasons": sizes[3]},
         "coverage": [{"season": s, "season_type": t, "games": g, "through": d}
                      for s, t, g, d in cov],
         "teams": [{"team": tm, "full_name": f, "city": c, "nickname": n} for tm, f, c, n in teams],

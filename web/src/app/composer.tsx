@@ -20,6 +20,7 @@ export default function Composer({
   placeholder,
   top,
   inputRef,
+  note,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -28,6 +29,8 @@ export default function Composer({
   placeholder: string;
   top: boolean;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
+  /** small status after the hint, e.g. questions left today (shared deployments) */
+  note?: string;
 }) {
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [picker, setPicker] = useState<Picker | null>(null);
@@ -86,6 +89,18 @@ export default function Composer({
     setPicker(null);
   }
 
+  /** Put "@" or "#" at the end of the box and open its picker, as if it had been typed. */
+  function insertSigil(sig: "@" | "#") {
+    const next = value + (value && !value.endsWith(" ") ? " " : "") + sig;
+    onChange(next);
+    lookFor(next, next.length);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      el?.focus();
+      el?.setSelectionRange(next.length, next.length);
+    });
+  }
+
   const open = picker !== null && picker.items.length > 0;
   // "#" with nothing typed yet, or no match: say what to do instead of showing nothing.
   const hint =
@@ -96,6 +111,7 @@ export default function Composer({
       : null;
 
   return (
+    <>
     <form
       className={`${s.composer} ${top ? s.composerTop : ""}`}
       onSubmit={(e) => {
@@ -184,5 +200,22 @@ export default function Composer({
         {busy ? "Working" : "Ask"}
       </button>
     </form>
+    {top && (
+      <p className={s.tagHint}>
+        Tag{" "}
+        <button type="button" className={s.tagTeam} onClick={() => insertSigil("@")}
+          title="Insert @ and pick a team">
+          @ team
+        </button>{" "}
+        or{" "}
+        <button type="button" className={s.tagPlayer} onClick={() => insertSigil("#")}
+          title="Insert # and pick a player">
+          # player
+        </button>{" "}
+        to search using exact IDs.
+        {note && <span className={s.tagNote}> · {note}</span>}
+      </p>
+    )}
+    </>
   );
 }

@@ -59,6 +59,8 @@ async function detail(r: Response): Promise<string> {
 
 export type MetricDef = { name: string; label: string; definition: string; caveat?: string | null };
 
+import type { ShotChartData } from "./shotchart";
+
 export type Answer = {
   session_id: string;
   question: string;
@@ -69,6 +71,7 @@ export type Answer = {
   sql: string | null;
   metrics: MetricDef[];
   notes: string[];
+  shot_chart: ShotChartData | null;
   sources: {
     kind: "box_score" | "play_by_play";
     total: number;
@@ -108,6 +111,7 @@ export async function searchEntities(
 
 export type Meta = {
   current_season: string;
+  sizes: { possessions: number; shots: number; games: number; seasons: number };
   coverage: { season: string; season_type: string; games: number; through: string }[];
   metrics: MetricDef[];
   teams: { team: string; full_name: string; city: string; nickname: string }[];

@@ -10,13 +10,12 @@
 /* ---------- masthead ---------- */
 
 .masthead {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  gap: 6px 24px;
-  padding: 28px 0 12px;
-  border-bottom: 3px solid var(--rule-strong);
-  box-shadow: 0 4px 0 -3px var(--rule-strong); /* the thin second rule */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 0 16px;
+  border-bottom: 4px solid var(--rule-strong);
   margin-bottom: 4px;
 }
 
@@ -78,15 +77,22 @@
 }
 
 .howLink {
-  margin-left: auto;
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-underline-offset: 3px;
+  font-family: var(--font-mono-stack);
+  font-size: 14px;
+  color: var(--ink-soft);
+  text-decoration: none;
 }
 
 .howLink:hover {
-  color: var(--accent);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
 }
 
 .offline {
@@ -94,8 +100,6 @@
 }
 
 .newBtn {
-  grid-row: 1;
-  grid-column: 2;
   font-family: var(--font-display-stack);
   font-weight: 600;
   font-size: 15px;
@@ -104,7 +108,7 @@
   background: none;
   border: 1.5px solid var(--ink);
   padding: 4px 12px;
-  border-radius: 2px;
+  border-radius: 999px;
 }
 
 .newBtn:hover {
@@ -121,6 +125,50 @@
 
 .empty {
   padding: 40px 0 24px;
+}
+
+/* start screen: headline left, a rule, the promise right */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 40px;
+  margin-bottom: 34px;
+}
+
+.startTitle {
+  font-family: var(--font-display-stack);
+  font-weight: 700;
+  font-size: clamp(40px, 6vw, 62px);
+  line-height: 0.94;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  max-width: 13ch;
+}
+
+.startYear {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.startSub {
+  font-size: 20px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  border-left: 1.5px solid var(--rule);
+  padding: 4px 0 4px 38px;
+  max-width: 30ch;
+}
+
+@media (max-width: 720px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .startSub {
+    border-left: none;
+    padding: 0;
+  }
 }
 
 .examples {
@@ -149,6 +197,60 @@
 
 .examples button:hover {
   color: var(--ink);
+}
+
+/* ---------- the data (start screen) ---------- */
+
+.facts {
+  margin-top: 48px;
+}
+
+.factsTitle {
+  font-family: var(--font-display-stack);
+  font-weight: 700;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  margin-bottom: 14px;
+}
+
+.factGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 22px 28px;
+  border-top: 2px solid var(--ink);
+  padding-top: 18px;
+}
+
+.fact dt {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.factBig {
+  font-family: var(--font-display-stack);
+  font-weight: 700;
+  font-size: 44px;
+  line-height: 0.9;
+  color: var(--ink);
+}
+
+.factLabel {
+  font-family: var(--font-display-stack);
+  font-weight: 600;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.fact dd {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-soft);
 }
 
 /* ---------- a turn ---------- */
@@ -538,16 +640,28 @@
   font-size: 19px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  background: var(--accent);
+  background: var(--ink);
   color: #fff;
   border: 1.5px solid var(--ink);
   border-radius: 14px;
 }
 
 .composer button:disabled {
-  background: var(--rule);
-  color: var(--muted);
+  background: var(--ink);
+  color: #fff;
+  opacity: 0.88;
   cursor: default;
+}
+
+/* start screen: a taller box and button beside the big headline */
+.composerTop textarea {
+  min-height: 60px;
+  padding: 16px 18px;
+}
+
+.composerTop button {
+  height: 60px;
+  min-width: 108px;
 }
 
 /* ---------- @-tag picker ---------- */
@@ -616,9 +730,70 @@
   color: var(--muted);
 }
 
-/* a tagged team or player in an asked question */
-.tag {
-  color: var(--accent);
+/* tagged teams (@, orange) and players (#, blue) in questions and examples */
+.tagTeam,
+.tagPlayer {
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 0 2px;
+}
+
+.tagTeam {
+  color: #a63c14; /* the accent, darkened to 4.9:1 on its tint for small text */
+  background: var(--accent-soft);
+}
+
+.tagPlayer {
+  color: #1d5fb0;
+  background: #dceafb;
+}
+
+/* the tagging hint under the start-screen question box */
+.tagHint {
+  margin: -12px 0 28px;
+  font-family: var(--font-mono-stack);
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.tagHint button {
+  font: inherit;
+  border: none;
+  border-radius: 4px;
+  padding: 1px 5px;
+  cursor: pointer;
+}
+
+/* keep the team / player tints from .tagTeam and .tagPlayer */
+.tagHint button.tagTeam {
+  color: #a63c14;
+  background: var(--accent-soft);
+}
+
+.tagHint button.tagPlayer {
+  color: #1d5fb0;
+  background: #dceafb;
+}
+
+.tagHint button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tagNote {
+  color: var(--muted);
+}
+
+/* what each tag resolved to, under an asked question */
+.resolved {
+  margin: -8px 0 16px;
+  font-family: var(--font-mono-stack);
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.resolvedNote {
+  color: var(--muted);
 }
 
 /* ---------- access code gate ---------- */
