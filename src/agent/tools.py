@@ -76,7 +76,7 @@ TABLE_NOTES = {
         "the possession, including after offensive rebounds. start_reason in made_fg, made_ft, "
         "def_rebound, turnover, period_start, other. period 5+ = overtime. lineup_off / "
         "lineup_def are sorted player_id lists; test with list_contains(lineup_off, id). "
-        "Shots are not attributed to players here; player totals are in player_box. "
+        "Shots are not attributed to players here: use shots for play-level questions. "
         "Scoreboard: off_score_start/def_score_start = offense/defense points so far in the "
         "game when the possession opens, off_score_end/def_score_end when it closes. Use them "
         "for score-state questions (leads, deficits, comebacks, score at the end of a period = "
@@ -98,6 +98,16 @@ TABLE_NOTES = {
         "for player totals, averages (per game = avg over that player's rows), highs and "
         "leaders. Players who were traded have rows under each team. Shooting splits by "
         "zone (corner threes) and per-possession player stats are not available."),
+    "shots": (
+        "One row per field-goal attempt from play-by-play: shooter player_id, shot_type "
+        "('2pt'/'3pt'), made, points, area, corner3, distance_ft, assist_player_id (made "
+        "shots), block_player_id (misses), the feed's tags second_chance / fastbreak / "
+        "from_turnover / in_paint, and its possession_num (join possessions for lineups and "
+        "score). Offensive-rebound link: after_oreb, oreb_player_id = who got the latest "
+        "offensive rebound earlier in the same possession (NULL for a team rebound), "
+        "seconds_since_oreb, shots_since_oreb (0 = the first shot after that rebound, i.e. "
+        "'off the rebound'). Rebounder-to-shooter combos: made shots with shots_since_oreb = 0, "
+        "GROUP BY team, oreb_player_id, player_id. Names: join players on player_id."),
     "teams": "30 teams: team (tricode), full_name, city, nickname.",
     "players": "player_id -> player_name, first/last season seen in the warehouse.",
 }

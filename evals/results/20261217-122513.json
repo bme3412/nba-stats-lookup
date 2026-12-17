@@ -1,0 +1,294 @@
+{
+  "summary": {
+    "run_at": "2026-12-17T12:25:13",
+    "model": "claude-opus-5-5",
+    "passed": 3,
+    "total": 3,
+    "pass_rate": 100.0,
+    "by_category": {
+      "score-state": "1/1",
+      "player-box": "1/1",
+      "plays": "1/1"
+    },
+    "tokens": {
+      "input_tokens": 28,
+      "cache_read_input_tokens": 50803,
+      "cache_creation_input_tokens": 28794,
+      "output_tokens": 2538
+    },
+    "median_seconds": 9.4
+  },
+  "results": [
+    {
+      "id": "score_20_6_comeback",
+      "category": "score-state",
+      "question": "Across every season in the data, how many teams have trailed 20-6 in the first quarter and then come back to tie or lead by the end of Q1?",
+      "reference": {
+        "columns": [
+          "season",
+          "season_type",
+          "team",
+          "opponent",
+          "team_q1",
+          "opp_q1"
+        ],
+        "rows": [
+          [
+            "2025-26",
+            "Regular Season",
+            "SAC",
+            "CLE",
+            35,
+            35
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "I found just one team: the Sacramento Kings. On January 23, 2026 (2025-26 regular season), they trailed Cleveland 20-6 in the first quarter and came back to tie the game 35-35 by the end of the period. They still lost the game.\n\nHow I counted:\n- **Scope:** every season in the data (2021-22 through the current 2026-27 so far), regular season and playoffs.\n- **Context:** a team trailed exactly 20-6 in the first quarter 59 times in total, and Sacramento's was the only one tied or ahead by the end of the quarter.\n- **Exact score only:** I counted teams that were behind 20-6 exactly, not every 14-point deficit.\n- **Possible misses:** the data only records the score at the start and end of each possession. A 20-6 score that only existed partway through a set of free throws, or on an and-one, wouldn't be seen, so the count could be slightly low.",
+      "columns": [
+        "game_id",
+        "season",
+        "season_type",
+        "game_date",
+        "team",
+        "opponent",
+        "team_end_q1",
+        "opp_end_q1",
+        "game_result"
+      ],
+      "rows": [
+        [
+          "0022500638",
+          "2025-26",
+          "Regular Season",
+          "2026-01-23",
+          "SAC",
+          "CLE",
+          35,
+          35,
+          "L"
+        ]
+      ],
+      "sql": "WITH q1 AS (\n  SELECT\n    *\n  FROM team_possessions\n  WHERE\n    period = 1\n), hit AS (\n  SELECT DISTINCT\n    game_id,\n    team\n  FROM q1\n  WHERE\n    (\n      team_score_start = 6 AND opp_score_start = 20\n    )\n    OR (\n      team_score_end = 6 AND opp_score_end = 20\n    )\n), endq AS (\n  SELECT\n    game_id,\n    team,\n    opponent,\n    season,\n    season_type,\n    game_date,\n    ARG_MAX(team_score_end, possession_num) AS team_q1,\n    ARG_MAX(opp_score_end, possession_num) AS opp_q1\n  FROM q1\n  GROUP BY ALL\n)\nSELECT\n  e.game_id,\n  e.season,\n  e.season_type,\n  e.game_date,\n  e.team,\n  e.opponent,\n  e.team_q1 AS team_end_q1,\n  e.opp_q1 AS opp_end_q1,\n  tb.wl AS game_result\nFROM hit AS h\nJOIN endq AS e\n  USING (game_id, team)\nLEFT JOIN team_box AS tb\n  ON tb.game_id = e.game_id AND tb.team = e.team\nWHERE\n  e.team_q1 >= e.opp_q1\nORDER BY\n  e.game_date\nLIMIT 200",
+      "notes": [
+        "The answer query has no season or date filter, so it covers every season in the warehouse."
+      ],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 1,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 1313,
+        "cache_read_input_tokens": 20271,
+        "cache_creation_input_tokens": 9859
+      },
+      "seconds": 17.9
+    },
+    {
+      "id": "player_td_leader",
+      "category": "player-box",
+      "question": "Who is leading the league in triple-doubles?",
+      "reference": {
+        "columns": [
+          "player_name",
+          "td"
+        ],
+        "rows": [
+          [
+            "Nikola Jokić",
+            6
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'player_name': 'player', 'td': 'triple_doubles'}",
+      "answer": "Nikola Jokić leads the league with 6 triple-doubles in 24 games for Denver. Alperen Sengun is second with 4, and Giannis Antetokounmpo is third with 3. I assumed you meant the current 2026-27 regular season, which this data covers through December 16, 2026.",
+      "columns": [
+        "player",
+        "team",
+        "triple_doubles",
+        "games_played"
+      ],
+      "rows": [
+        [
+          "Nikola Jokić",
+          "DEN",
+          6,
+          24
+        ],
+        [
+          "Alperen Sengun",
+          "HOU",
+          4,
+          24
+        ],
+        [
+          "Giannis Antetokounmpo",
+          "MIA",
+          3,
+          24
+        ],
+        [
+          "Jalen Johnson",
+          "ATL",
+          2,
+          21
+        ],
+        [
+          "Josh Giddey",
+          "CHI",
+          2,
+          24
+        ],
+        [
+          "Ausar Thompson",
+          "DET",
+          2,
+          25
+        ],
+        [
+          "Jusuf Nurkić",
+          "UTA",
+          1,
+          9
+        ],
+        [
+          "Cameron Boozer",
+          "MEM",
+          1,
+          16
+        ],
+        [
+          "Joel Embiid",
+          "PHI",
+          1,
+          20
+        ],
+        [
+          "LeBron James",
+          "PHI",
+          1,
+          21
+        ]
+      ],
+      "sql": "SELECT\n  player_name AS player,\n  LISTAGG(DISTINCT team, '/') AS team,\n  COUNT(*) FILTER(WHERE\n    triple_double) AS triple_doubles,\n  COUNT(*) AS games_played\nFROM player_box\nWHERE\n  season = '2026-27' AND season_type = 'Regular Season'\nGROUP BY\n  player_id,\n  player_name\nHAVING\n  COUNT(*) FILTER(WHERE\n    triple_double) > 0\nORDER BY\n  triple_doubles DESC,\n  games_played\nLIMIT 10",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 6,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 580,
+        "cache_read_input_tokens": 19829,
+        "cache_creation_input_tokens": 9596
+      },
+      "seconds": 9.2
+    },
+    {
+      "id": "shots_oreb_3pt_combo_2526",
+      "category": "plays",
+      "question": "In 2025-26, which offensive rebounder and three-point shooter combination produced the most made threes off an offensive rebound?",
+      "reference": {
+        "columns": [
+          "rebounder",
+          "shooter",
+          "threes"
+        ],
+        "rows": [
+          [
+            "Moussa Diabaté",
+            "LaMelo Ball",
+            16
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "The top pair in the 2025-26 regular season was Charlotte's Moussa Diabaté and LaMelo Ball: Ball made 16 threes on the first shot after a Diabaté offensive rebound. Next were the Knicks' Mitchell Robinson and Jalen Brunson with 12. Three pairs tied for third with 8 each: Jalen Duren to Duncan Robinson, Josh Hart to Brunson, and Ausar Thompson to Duncan Robinson.\n\n\"Off an offensive rebound\" means the first shot after the rebound. Since you didn't name a season type, I used the regular season, so playoffs aren't included. I also left out cases where a player rebounded his own miss, and rebounds credited to the team rather than a player.",
+      "columns": [
+        "team",
+        "rebounder",
+        "shooter",
+        "threes_made_off_oreb"
+      ],
+      "rows": [
+        [
+          "CHA",
+          "Moussa Diabaté",
+          "LaMelo Ball",
+          16
+        ],
+        [
+          "NYK",
+          "Mitchell Robinson",
+          "Jalen Brunson",
+          12
+        ],
+        [
+          "DET",
+          "Jalen Duren",
+          "Duncan Robinson",
+          8
+        ],
+        [
+          "NYK",
+          "Josh Hart",
+          "Jalen Brunson",
+          8
+        ],
+        [
+          "DET",
+          "Ausar Thompson",
+          "Duncan Robinson",
+          8
+        ],
+        [
+          "POR",
+          "Donovan Clingan",
+          "Jrue Holiday",
+          7
+        ],
+        [
+          "HOU",
+          "Amen Thompson",
+          "Reed Sheppard",
+          7
+        ],
+        [
+          "CHA",
+          "Miles Bridges",
+          "Brandon Miller",
+          6
+        ],
+        [
+          "CHA",
+          "Moussa Diabaté",
+          "Kon Knueppel",
+          6
+        ],
+        [
+          "POR",
+          "Donovan Clingan",
+          "Jerami Grant",
+          6
+        ]
+      ],
+      "sql": "SELECT\n  s.team,\n  r.player_name AS rebounder,\n  sh.player_name AS shooter,\n  COUNT(*) AS threes_made_off_oreb\nFROM shots AS s\nJOIN players AS r\n  ON r.player_id = s.oreb_player_id\nJOIN players AS sh\n  ON sh.player_id = s.player_id\nWHERE\n  s.season = '2025-26'\n  AND s.season_type = 'Regular Season'\n  AND s.shot_type = '3pt'\n  AND s.made\n  AND s.shots_since_oreb = 0\n  AND s.oreb_player_id <> s.player_id\nGROUP BY\n  1,\n  2,\n  3\nORDER BY\n  4 DESC\nLIMIT 10",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 645,
+        "cache_read_input_tokens": 10703,
+        "cache_creation_input_tokens": 9339
+      },
+      "seconds": 9.4
+    }
+  ]
+}

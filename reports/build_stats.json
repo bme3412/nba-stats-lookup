@@ -8,7 +8,10 @@
     "resyncs": 255,
     "lineup_problems": 0,
     "player_box_rows": 27931,
-    "player_box_team_mismatches": []
+    "player_box_team_mismatches": [],
+    "shots": 231285,
+    "shots_vs_player_box_games": 85,
+    "shots_vs_player_box_rows": 107
   },
   {
     "season": "2022-23",
@@ -19,7 +22,10 @@
     "resyncs": 214,
     "lineup_problems": 0,
     "player_box_rows": 27623,
-    "player_box_team_mismatches": []
+    "player_box_team_mismatches": [],
+    "shots": 231872,
+    "shots_vs_player_box_games": 38,
+    "shots_vs_player_box_rows": 57
   },
   {
     "season": "2023-24",
@@ -30,7 +36,10 @@
     "resyncs": 215,
     "lineup_problems": 0,
     "player_box_rows": 28086,
-    "player_box_team_mismatches": []
+    "player_box_team_mismatches": [],
+    "shots": 232533,
+    "shots_vs_player_box_games": 25,
+    "shots_vs_player_box_rows": 30
   },
   {
     "season": "2024-25",
@@ -41,7 +50,10 @@
     "resyncs": 262,
     "lineup_problems": 0,
     "player_box_rows": 28110,
-    "player_box_team_mismatches": []
+    "player_box_team_mismatches": [],
+    "shots": 233906,
+    "shots_vs_player_box_games": 16,
+    "shots_vs_player_box_rows": 21
   },
   {
     "season": "2025-26",
@@ -52,7 +64,10 @@
     "resyncs": 307,
     "lineup_problems": 0,
     "player_box_rows": 28572,
-    "player_box_team_mismatches": []
+    "player_box_team_mismatches": [],
+    "shots": 233631,
+    "shots_vs_player_box_games": 28,
+    "shots_vs_player_box_rows": 34
   },
   {
     "season": "2026-27",
@@ -63,6 +78,9 @@
     "resyncs": 94,
     "lineup_problems": 1,
     "player_box_rows": 8738,
-    "player_box_team_mismatches": []
+    "player_box_team_mismatches": [],
+    "shots": 69133,
+    "shots_vs_player_box_games": 12,
+    "shots_vs_player_box_rows": 19
   }
 ]

@@ -61,6 +61,10 @@ after offensive rebounds.
   trip, and-one) are not stored. Checked: every period-end score matches the feed (28,253
   periods); the final score matches `games` except the 2 `source` points games.
 
+- Shots (`shots` table) link to the possession's latest offensive rebound before them:
+  `oreb_player_id` (NULL for a team rebound), `seconds_since_oreb`, `shots_since_oreb` (0 = the
+  first attempt after that rebound). Heaves are not shots.
+
 Full rules: the docstring of `src/etl/parse_possessions.py`. Keep it and this section in agreement.
 
 ## Data sources
@@ -79,6 +83,16 @@ Full rules: the docstring of `src/etl/parse_possessions.py`. Keep it and this se
 - **Current season (2026-27):** nba_api, pulled nightly. Cache every raw response to
   `data/raw/nba_api/<season>/`, sleep between requests, retry with backoff.
 - **Validation truth:** official team box scores (nba_api) in the `team_box` table.
+- **Shots:** the `shots` table has one row per field-goal attempt from the same play-by-play
+  parse (shooter, assister, blocker, area/corner/distance, the feed's 2ndchance / fastbreak /
+  fromturnover / paint tags, and the offensive rebound before it: `oreb_player_id`,
+  `seconds_since_oreb`, `shots_since_oreb`, 0 = the first shot after the rebound). Each build
+  checks each player's FGA/FGM/3PA/3PM per game against `player_box`
+  (`shots_vs_player_box_*` in build_stats.json): makes match in every game; ±1-2 missed
+  attempts differ in about 1 game in 60 (stat corrections, mostly tip attempts), and about 47
+  team-games have a shot credited to a different teammate. These are `source` differences,
+  accepted like the OREB ones. The 2ndchance tag agrees with the rebound link on 99.98% of
+  shots.
 - **Player box scores:** official per-game player lines from LeagueGameLog in player mode (one
   request per season and season type, cached like the team log) in the `player_box` table.
   `double_double`/`triple_double` are computed at load time with the standard rule (10+ in
@@ -129,7 +143,7 @@ the feed is provably wrong.
   (`fallbacks: "default"`) and prompt caching are on. Up to 12 tool rounds.
 - Guardrails: read-only DuckDB with external access off and settings locked; sqlglot allows
   only a single SELECT/WITH/UNION over the allowlisted tables (possessions, team_possessions,
-  games, teams, players, team_box, player_box), with no table functions or file paths; automatic
+  games, teams, players, team_box, player_box, shots), with no table functions or file paths; automatic
   LIMIT 200; 20-second timeout via `interrupt()`.
 - Metric macros in run_sql (`{{offensive_rating}}`, `{{points:opponent:per_game}}`, ...) expand to
   metrics.yaml SQL verbatim. The answer lists the definitions and caveats of the macros its
@@ -145,7 +159,7 @@ the feed is provably wrong.
   possessions/team_possessions (those numbers are not on a box score).
 
 ## Evals (Phase 4)
-- `evals/cases.yaml` (33 cases; readable copy `evals/cases.md`), `evals/grade.py` (compares the
+- `evals/cases.yaml` (34 cases; readable copy `evals/cases.md`), `evals/grade.py` (compares the
   agent's final table / text to the re-run reference query), `evals/run.py` (`make evals`,
   `ONLY="id id"` for a subset; one agent run per case, costs API calls). Results go to
   `evals/results/<timestamp>.json`.
@@ -161,7 +175,7 @@ the feed is provably wrong.
   picker in `web/src/app/composer.tsx`. Tags go to `/api/ask*` as `mentions` and
   `Agent.ask(mentions=...)` appends them to the question as exact tricodes / player_ids.
 - `Agent.ask(q, on_event=...)` emits progress labels.
-- `web/` (Next.js 16, App Router): one client page (`src/app/desk.tsx`) that calls the API directly
+- `web/` (Next.js 16, App Router), titled "Beyond the Box": one client page (`src/app/desk.tsx`) that calls the API directly
   (`NEXT_PUBLIC_API_URL`, default http://127.0.0.1:8000; CORS allows localhost:3000). It shows the
   answer, a chart picked from the result table's shape (`src/app/chart.tsx`), the table, metric
   definitions and caveats, and the SQL.

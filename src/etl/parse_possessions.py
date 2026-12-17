@@ -56,6 +56,14 @@ closed. Scores *inside* a possession are not stored:
 a free-throw trip that goes 19-6, 20-6, 21-6 shows only 19-6 at the start and 21-6 at the end.
 The game's final possession ends on the final score.
 
+Shots: every field-goal attempt is also returned as a row of `GameResult.shots` (the `shots`
+table): shooter, made, points, area/corner/distance, assister, blocker, the feed's own tags
+(2ndchance, fastbreak, fromturnover, pointsinthepaint) and its link to an offensive rebound.
+oreb_player_id is the player whose offensive rebound most recently preceded the shot in the same
+possession (NULL after a team rebound or with no offensive rebound); seconds_since_oreb is the
+game-clock time between them; shots_since_oreb counts earlier attempts since that rebound
+(0 = the first shot after it, "off the rebound"). Heaves are not shots (they are not FGA).
+
 Lineups are the five players on court for each team at the possession's first live
 action (so substitutions made in the dead ball before an inbound count). Period starters
 are inferred from who appears in the period before being subbed in, topped up from the
@@ -104,6 +112,44 @@ def is_corner3(a: dict) -> bool:
     return abs(x) >= 220 and y <= 92
 
 
+def _pid(v) -> int | None:
+    return int(v) if v and v == v else None  # None / NaN / 0 -> None
+
+
+def shot_row(a: dict, team: str, at: str, made: bool, clock: float, p: "Poss") -> dict:
+    """One field-goal attempt, linked to the possession's latest offensive rebound."""
+    quals = str(a.get("qualifiers") or "")
+    lo = p.last_oreb
+    dist = a.get("shotDistance")
+    return {
+        "period": int(a["period"]),
+        "clock_seconds": clock,
+        "action_number": int(a["actionNumber"]),
+        "team": team,
+        "opponent": p.defense,
+        "player_id": _pid(a.get("personId")),
+        "shot_type": at,
+        "sub_type": a.get("subType") or None,
+        "made": made,
+        "points": (2 if at == "2pt" else 3) * made,
+        "area": a.get("area") or None,
+        "corner3": at == "3pt" and is_corner3(a),
+        "distance_ft": float(dist) if dist is not None and dist == dist else None,
+        "x_legacy": a.get("xLegacy") if a.get("xLegacy") == a.get("xLegacy") else None,
+        "y_legacy": a.get("yLegacy") if a.get("yLegacy") == a.get("yLegacy") else None,
+        "assist_player_id": _pid(a.get("assistPersonId")) if made else None,
+        "block_player_id": None if made else _pid(a.get("blockPersonId")),
+        "second_chance": "2ndchance" in quals,
+        "fastbreak": "fastbreak" in quals,
+        "from_turnover": "fromturnover" in quals,
+        "in_paint": "pointsinthepaint" in quals,
+        "after_oreb": lo is not None,
+        "oreb_player_id": lo[0] if lo else None,
+        "seconds_since_oreb": round(lo[1] - clock, 2) if lo else None,
+        "shots_since_oreb": p.shots_since_oreb if lo else None,
+    }
+
+
 def ft_info(a: dict) -> tuple[int, int, bool, bool]:
     """(k, n, technical, keep_ball) for a free-throw action."""
     m = FT_RE.search(a.get("subType") or "")
@@ -135,6 +181,8 @@ class Poss:
     lineup_off: list[int] | None = None
     lineup_def: list[int] | None = None
     end_reason: str = ""
+    last_oreb: tuple[int | None, float] | None = None  # (rebounder or None for team, clock)
+    shots_since_oreb: int = 0
     off_score_start: int = 0
     def_score_start: int = 0
     off_score_end: int = 0
@@ -150,6 +198,7 @@ class GameResult:
     # inherits the feed label, so these explain OREB differences vs team_box.
     oreb_label_conflicts: dict = field(default_factory=dict)
     lineup_problems: list[str] = field(default_factory=list)
+    shots: list[dict] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------- lineups
@@ -265,6 +314,7 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
     res = GameResult(possessions=[])
     carry: dict[str, list[tuple[int, int]]] = {t: [] for t in teams}  # tech FT (made, att)
     score = {t: 0 for t in teams}  # running scoreboard, in feed order
+    shots: list[tuple[Poss, dict]] = []
 
     by_period: dict[int, list[dict]] = {}
     for a in actions:
@@ -380,6 +430,9 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
                 p = ensure(team, clock)
                 snap_lineup(p)
                 made = a.get("shotResult") == "Made"
+                shots.append((p, shot_row(a, team, at, made, clock, p)))
+                if p.last_oreb is not None:
+                    p.shots_since_oreb += 1
                 score[team] += (2 if at == "2pt" else 3) * made
                 if at == "2pt":
                     p.fg2a += 1
@@ -424,6 +477,9 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
                     cur.n_off_rebounds += 1
                     if not a.get("personId"):
                         cur.n_team_off_rebounds += 1
+                    pid = a.get("personId")
+                    cur.last_oreb = (int(pid) if pid and pid == pid else None, clock)
+                    cur.shots_since_oreb = 0
                 else:
                     close(cur, clock, "def_rebound")
                     next_reason, last_clock = "def_rebound", clock
@@ -479,6 +535,12 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
                     last.ftm += made
                     last.fta += att
                     last.points += made
+
+    num = {id(p): i + 1 for i, p in enumerate(out)}
+    for p, row in shots:
+        row["game_id"] = game_id
+        row["possession_num"] = num[id(p)]
+        res.shots.append(row)
 
     for i, p in enumerate(out):
         res.possessions.append({

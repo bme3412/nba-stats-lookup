@@ -66,6 +66,40 @@ CREATE OR REPLACE TABLE player_box (     -- official player box scores (LeagueGa
     PRIMARY KEY (game_id, player_id)
 );
 
+CREATE OR REPLACE TABLE shots (          -- one row per field-goal attempt (from play-by-play)
+    game_id            VARCHAR NOT NULL,
+    possession_num     INTEGER NOT NULL,  -- joins possessions (lineups, score, start_reason)
+    action_number      INTEGER NOT NULL,  -- feed actionNumber
+    season             VARCHAR NOT NULL,
+    season_type        VARCHAR NOT NULL,
+    game_date          DATE NOT NULL,
+    period             INTEGER NOT NULL,
+    clock_seconds      DOUBLE NOT NULL,   -- seconds left in the period
+    team               VARCHAR NOT NULL,  -- shooting team
+    opponent           VARCHAR NOT NULL,
+    player_id          BIGINT,            -- shooter
+    shot_type          VARCHAR NOT NULL,  -- '2pt' | '3pt'
+    sub_type           VARCHAR,           -- Jump Shot, Layup, DUNK, Hook, ...
+    made               BOOLEAN NOT NULL,
+    points             INTEGER NOT NULL,
+    area               VARCHAR,           -- feed area (missing in the 2026-27 live feed)
+    corner3            BOOLEAN NOT NULL,
+    distance_ft        DOUBLE,
+    x_legacy           DOUBLE,
+    y_legacy           DOUBLE,
+    assist_player_id   BIGINT,            -- made shots only
+    block_player_id    BIGINT,            -- missed shots only
+    second_chance      BOOLEAN NOT NULL,  -- the feed's own 2ndchance tag
+    fastbreak          BOOLEAN NOT NULL,
+    from_turnover      BOOLEAN NOT NULL,
+    in_paint           BOOLEAN NOT NULL,
+    after_oreb         BOOLEAN NOT NULL,  -- an offensive rebound came earlier in this possession
+    oreb_player_id     BIGINT,            -- who got the latest one (NULL: team rebound / none)
+    seconds_since_oreb DOUBLE,            -- clock time from that rebound to this shot
+    shots_since_oreb   INTEGER,           -- 0 = first attempt after that rebound
+    PRIMARY KEY (game_id, action_number)
+);
+
 CREATE OR REPLACE TABLE possessions (
     game_id             VARCHAR NOT NULL,
     possession_num      INTEGER NOT NULL,  -- order within the game, from 1

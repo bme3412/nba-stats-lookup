@@ -199,3 +199,24 @@ def test_scoreboard_never_goes_backwards(ot_game):
                              (p["defense_team"], p["def_score_start"], p["def_score_end"])):
             assert s0 <= s1 and s0 >= seen.get(team, 0)
             seen[team] = s1
+
+
+# ---------------------------------------------------------------- shots
+
+def test_shots_match_possessions_and_link_orebs():
+    r = parse_game(load("0022400001"), "0022400001")
+    assert len(r.shots) == sum(p["fg2a"] + p["fg3a"] for p in r.possessions)
+    assert sum(s["points"] for s in r.shots) == sum(
+        p["points"] - p["ftm"] for p in r.possessions)
+    by_poss = {}
+    for s in r.shots:
+        by_poss.setdefault(s["possession_num"], []).append(s)
+    # possession 11: Wallace 3 miss, Capela OREB + putback (hand-checked above)
+    w, c = by_poss[11]
+    assert not w["after_oreb"] and w["oreb_player_id"] is None
+    assert c["made"] and c["oreb_player_id"] == c["player_id"] == 203991
+    assert c["shots_since_oreb"] == 0 and c["second_chance"]
+    # possession 15: Risacher misses with 4 OREBs, then Johnson's 3 off Risacher's last OREB
+    j = by_poss[15][-1]
+    assert j["shot_type"] == "3pt" and j["player_id"] == 1630552
+    assert j["oreb_player_id"] == 1642258 and j["seconds_since_oreb"] == 12.0

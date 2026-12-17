@@ -104,6 +104,24 @@ def player_box_frame(season: str, game_ids: set[str] | None = None) -> pd.DataFr
     return out.reset_index(drop=True)
 
 
+def shots_check(shots: pd.DataFrame, pbox: pd.DataFrame) -> pd.DataFrame:
+    """Player-games where the shots table's FGA/FGM/3PA/3PM differ from the official box.
+
+    Differences come from the feed (a shot later re-credited to another player, a stat
+    correction that never reached the cdn feed); they are reported, not overridden.
+    """
+    s = shots.assign(fga=1, fgm=shots.made.astype(int),
+                     fg3a=(shots.shot_type == "3pt").astype(int),
+                     fg3m=((shots.shot_type == "3pt") & shots.made).astype(int))
+    s = s.groupby(["game_id", "player_id"])[["fga", "fgm", "fg3a", "fg3m"]].sum().reset_index()
+    b = pbox[["game_id", "player_id", "fga", "fgm", "fg3a", "fg3m"]]
+    m = b.merge(s, on=["game_id", "player_id"], how="outer", suffixes=("", "_shots")).fillna(0)
+    bad = pd.Series(False, index=m.index)
+    for c in ["fga", "fgm", "fg3a", "fg3m"]:
+        bad |= m[c] != m[f"{c}_shots"]
+    return m[bad]
+
+
 def player_box_check(pbox: pd.DataFrame, box: pd.DataFrame) -> pd.DataFrame:
     """Team-games where the players' totals differ from the official team box.
 
@@ -200,7 +218,7 @@ def _parse_one(args):
     rt = raw_totals(gid, acts)
     for row in rt:
         row["oreb_label_conflicts"] = r.oreb_label_conflicts.get(row["team"], 0)
-    return gid, r.possessions, r.resyncs, r.lineup_problems, rt
+    return gid, r.possessions, r.resyncs, r.lineup_problems, rt, r.shots
 
 
 def build_season(season: str, fetch_missing: bool = True) -> dict:
@@ -225,11 +243,12 @@ def build_season(season: str, fetch_missing: bool = True) -> dict:
             if (i + 1) % 50 == 0:
                 print(f"    fetched {i + 1}/{len(missing)}")
 
-    rows, resyncs, lineup_problems, raw = [], Counter(), [], []
+    rows, resyncs, lineup_problems, raw, shot_rows = [], Counter(), [], [], []
     with ProcessPoolExecutor() as ex:
-        for gid, poss, rs, lp, rt in ex.map(_parse_one, pbp.items(), chunksize=20):
+        for gid, poss, rs, lp, rt, sh in ex.map(_parse_one, pbp.items(), chunksize=20):
             raw.extend(rt)
             rows.extend(poss)
+            shot_rows.extend(sh)
             resyncs[gid] = rs
             lineup_problems.extend(lp)
 
@@ -256,13 +275,19 @@ def build_season(season: str, fetch_missing: bool = True) -> dict:
     games["away_pts"] = games.game_id.map(away.pts)
     games["pbp_source"] = games.game_id.map(source)
 
+    shots = pd.DataFrame(shot_rows)
+    shots["season"] = season
+    shots["season_type"] = shots.game_id.map(season_type_of)
+    shots["game_date"] = shots.game_id.map(meta.game_date)
+
     players = player_rows(pbp, season)
     pbox = player_box_frame(season, set(log_games))
     pbox_bad = player_box_check(pbox, box)
+    shots_bad = shots_check(shots, pbox)
 
     PARQUET.mkdir(parents=True, exist_ok=True)
     for name, df in [("possessions", pos), ("games", games), ("team_box", box),
-                     ("player_box", pbox),
+                     ("player_box", pbox), ("shots", shots),
                      ("players_seen", players),
                      ("pbp_raw_totals", pd.DataFrame(raw).assign(season=season))]:
         d = PARQUET / name
@@ -274,7 +299,10 @@ def build_season(season: str, fetch_missing: bool = True) -> dict:
             "possessions": len(pos), "resyncs": sum(resyncs.values()),
             "lineup_problems": len(lineup_problems),
             "player_box_rows": len(pbox),
-            "player_box_team_mismatches": sorted(pbox_bad.game_id.unique().tolist())}
+            "player_box_team_mismatches": sorted(pbox_bad.game_id.unique().tolist()),
+            "shots": len(shots),
+            "shots_vs_player_box_games": int(shots_bad.game_id.nunique()),
+            "shots_vs_player_box_rows": int(len(shots_bad))}
 
 
 def home_from_pbp(actions: list[dict]) -> str | None:
@@ -319,6 +347,8 @@ def build_warehouse() -> None:
     con.execute(f"INSERT INTO games SELECT * FROM {pq('games')} ORDER BY game_id")
     con.execute(f"INSERT INTO team_box BY NAME SELECT * FROM {pq('team_box')}")
     con.execute(f"INSERT INTO player_box BY NAME SELECT * FROM {pq('player_box')}")
+    con.execute(f"INSERT INTO shots BY NAME SELECT * FROM {pq('shots')} "
+                "ORDER BY game_id, action_number")
     con.execute(f"INSERT INTO possessions BY NAME SELECT * FROM {pq('possessions')} "
                 "ORDER BY game_id, possession_num")
 

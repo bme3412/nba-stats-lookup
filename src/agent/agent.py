@@ -48,6 +48,9 @@ with a player on the floor) come from team_possessions with list_contains(lineup
 take ids from players or player_box. Match names with ILIKE and strip_accents (Jokić is stored \
 with the accent). For "per game" player numbers, average over the player's games and show \
 games played; for leaders, say how many games the leader has played.
+- Plays: who took a shot, who assisted it, who grabbed the offensive rebound before it, shot \
+location and putbacks come from shots (one row per field-goal attempt). For "off an offensive \
+rebound" use shots_since_oreb = 0 (the first shot after the rebound) and say so.
 - Tags: a question may end with "[Tagged by the user, exact ids: ...]". @Name is a team (exact \
 tricode) and #Name is a player (exact player_id): filter on them directly instead of matching \
 names.

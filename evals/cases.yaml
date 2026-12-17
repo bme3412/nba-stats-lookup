@@ -1,4 +1,4 @@
-# Phase 4 eval set for the SQL agent (src/agent). 33 questions.
+# Phase 4 eval set for the SQL agent (src/agent). 34 questions.
 #
 # Each case: id, question, tags (tags[0] = category), reference_sql, check.
 # reference_sql may use the same metric macros as the agent ({{offensive_rating}} ...); it is
@@ -323,6 +323,21 @@ cases:
       GROUP BY player_id, player_name)
     SELECT player_name, td FROM t WHERE td = (SELECT max(td) FROM t)
   check: {type: rows, columns: [player_name, td], ordered: false}
+
+# ---------------------------------------------------------------- plays (shots table)
+# From a real question (2026-12-17) the agent could not answer before the shots table.
+- id: shots_oreb_3pt_combo_2526
+  question: In 2025-26, which offensive rebounder and three-point shooter combination produced the most made threes off an offensive rebound?
+  tags: [plays, named-season]
+  reference_sql: |
+    SELECT r.player_name AS rebounder, sh.player_name AS shooter, count(*) AS threes
+    FROM shots s
+    JOIN players r ON r.player_id = s.oreb_player_id
+    JOIN players sh ON sh.player_id = s.player_id
+    WHERE s.season = '2025-26' AND s.season_type = 'Regular Season'
+      AND s.shot_type = '3pt' AND s.made AND s.shots_since_oreb = 0
+    GROUP BY ALL ORDER BY threes DESC LIMIT 1
+  check: {type: value, columns: [rebounder, shooter, threes]}
 
 # ---------------------------------------------------------------- should decline
 - id: decline_wemby_salary

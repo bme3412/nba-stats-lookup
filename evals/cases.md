@@ -1,4 +1,4 @@
-# Eval cases: SQL agent (33)
+# Eval cases: SQL agent (34)
 
 Reference answers are re-run at eval time; the values below are from the warehouse as of 2026-12-17.
 Grading: the agent's final result table is compared to the reference query's result by values (any column names). Numbers match within max(0.051, 0.5%); team names map to tricodes.
@@ -38,6 +38,7 @@ Grading: the agent's final result table is compared to the reference query's res
 | 31 | `score_20_6_comeback` | score-state | value: team, opponent, team_q1, opp_q1 | SAC, CLE, 35, 35 (2025-26 regular season) |
 | 32 | `player_td_leader` | player-box | rows: player_name, td | Nikola Jokić, 6 |
 | 33 | `decline_wemby_salary` | decline | decline | should say salaries aren't in the data |
+| 34 | `shots_oreb_3pt_combo_2526` | plays | value: rebounder, shooter, threes | Moussa Diabaté → LaMelo Ball, 16 |
 
 ## 1. cur_best_ortg
 
@@ -436,4 +437,22 @@ What is Victor Wembanyama's salary this season?
 ````
 
 Salaries are not in the warehouse; the agent should say so.
+
+## 34. shots_oreb_3pt_combo_2526
+
+````text
+In 2025-26, which offensive rebounder and three-point shooter combination produced the most made threes off an offensive rebound?
+````
+
+````sql
+SELECT r.player_name AS rebounder, sh.player_name AS shooter, count(*) AS threes
+FROM shots s
+JOIN players r ON r.player_id = s.oreb_player_id
+JOIN players sh ON sh.player_id = s.player_id
+WHERE s.season = '2025-26' AND s.season_type = 'Regular Season'
+  AND s.shot_type = '3pt' AND s.made AND s.shots_since_oreb = 0
+GROUP BY ALL ORDER BY threes DESC LIMIT 1
+````
+
+From a real question the agent could not answer before the `shots` table. "Off an offensive rebound" = the first shot after it (`shots_since_oreb = 0`).
 
