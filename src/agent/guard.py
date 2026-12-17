@@ -48,6 +48,7 @@ class Prepared:
     metrics_used: list[str] = field(default_factory=list)
     limit_applied: int | None = None
     filters_season: bool = False  # WHERE mentions season / game_date / game_id
+    tables: list[str] = field(default_factory=list)  # allowlisted tables read (no CTE names)
 
 
 def expand_macros(sql: str, metrics: dict[str, Metric]) -> tuple[str, list[str]]:
@@ -104,6 +105,7 @@ def prepare(sql: str, metrics: dict[str, Metric] | None = None,
             raise GuardError(f"{type(node).__name__} is not allowed")
 
     cte_names = {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)}
+    tables: set[str] = set()
     for t in tree.find_all(exp.Table):
         if not isinstance(t.this, exp.Identifier):
             raise GuardError("table functions (read_csv, read_parquet, ...) are not allowed; "
@@ -114,6 +116,8 @@ def prepare(sql: str, metrics: dict[str, Metric] | None = None,
         if name not in ALLOWED_TABLES and name not in cte_names:
             raise GuardError(f"table {t.name!r} is not allowed; use one of "
                              f"{sorted(ALLOWED_TABLES)}")
+        if name in ALLOWED_TABLES:
+            tables.add(name)
 
     # LIMIT: add one, or cap an existing one.
     limit_applied = None
@@ -129,7 +133,8 @@ def prepare(sql: str, metrics: dict[str, Metric] | None = None,
     where_cols = {c.name.lower() for w in tree.find_all(exp.Where) for c in w.find_all(exp.Column)}
     return Prepared(sql=tree.sql(dialect="duckdb", pretty=True), metrics_used=used,
                     limit_applied=limit_applied,
-                    filters_season=bool(where_cols & {"season", "game_date", "game_id"}))
+                    filters_season=bool(where_cols & {"season", "game_date", "game_id"}),
+                    tables=sorted(tables))
 
 
 def _replace_limit(tree: exp.Query, n: int) -> exp.Query:

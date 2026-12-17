@@ -44,13 +44,19 @@ TOOLS = [
             "{{metric:per_game}}, {{metric:per_100_possessions}} or {{metric:total}}; options "
             "combine, e.g. {{points:opponent:per_game}}. Macros are aggregates over "
             f"team_possessions, so use them with GROUP BY. At most {MAX_ROWS} rows are "
-            "returned, and a query is stopped after 20 seconds. The last query you run should "
-            "be the one whose rows answer the question; they are shown to the user."),
+            "returned, and a query is stopped after 20 seconds. The last query run with "
+            "purpose 'answer' should be the one whose rows answer the question; they are shown "
+            "to the user. A query with purpose 'sources' lists the games the answer rests on "
+            "(it must return a game_id column); they are cited as NBA.com box score links and "
+            "never shown as the answer table."),
         "input_schema": {
             "type": "object",
-            "properties": {"sql": {"type": "string",
-                                   "description": "One SELECT statement (CTEs allowed)."}},
-            "required": ["sql"],
+            "properties": {
+                "sql": {"type": "string", "description": "One SELECT statement (CTEs allowed)."},
+                "purpose": {"type": "string", "enum": ["answer", "sources"],
+                            "description": "'answer' (default work) or 'sources' (games to cite)."},
+            },
+            "required": ["sql", "purpose"],
             "additionalProperties": False,
         },
         "strict": True,
@@ -140,6 +146,8 @@ class QueryRecord:
     filters_season: bool = False
     error: str | None = None
     elapsed_s: float = 0.0
+    tables: list[str] = field(default_factory=list)
+    purpose: str = "answer"  # or "sources": lists the games the answer rests on
 
 
 def _jsonable(v):
@@ -152,12 +160,14 @@ def _jsonable(v):
     return v
 
 
-def run_sql(con, metrics: dict[str, Metric], sql: str) -> tuple[str, QueryRecord, bool]:
+def run_sql(con, metrics: dict[str, Metric], sql: str,
+            purpose: str = "answer") -> tuple[str, QueryRecord, bool]:
     """Returns (tool_result_text, record, is_error)."""
-    rec = QueryRecord(sql_submitted=sql)
+    rec = QueryRecord(sql_submitted=sql, purpose="sources" if purpose == "sources" else "answer")
     try:
         p: Prepared = prepare(sql, metrics)
         rec.sql, rec.metrics_used, rec.filters_season = p.sql, p.metrics_used, p.filters_season
+        rec.tables = p.tables
         r: Result = execute(con, p)
     except GuardError as e:
         rec.error = str(e)
@@ -176,6 +186,8 @@ def run_sql(con, metrics: dict[str, Metric], sql: str) -> tuple[str, QueryRecord
                            "user sees all of them")
     if r.truncated:
         payload["truncated"] = f"result cut at {MAX_ROWS} rows (automatic LIMIT)"
+    if rec.purpose == "sources" and not any(c.lower() == "game_id" for c in r.columns):
+        payload["warning_sources"] = "a sources query needs a game_id column; nothing was cited"
     if not p.filters_season:
         payload["warning"] = ("no season/game_date/game_id filter: this spans every season "
                               "in the warehouse")

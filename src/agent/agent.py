@@ -24,10 +24,12 @@ from .tools import TOOLS, QueryRecord, get_schema, list_metrics, run_sql
 MODEL = "claude-opus-5-5"
 EFFORT = "medium"
 MAX_TOOL_ROUNDS = 12
+MAX_SOURCES = 25
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 SYSTEM = f"""You answer NBA questions by querying a local DuckDB warehouse of possession-level \
-data (2021-22 through {CURRENT_SEASON}, regular season and playoffs).
+play-by-play plus official team and player box scores (2021-22 through {CURRENT_SEASON}, \
+regular season and playoffs).
 
 How to work:
 - Call get_schema and list_metrics before your first query in a conversation.
@@ -49,9 +51,16 @@ games played; for leaders, say how many games the leader has played.
 - Rank questions: ORDER BY the metric and LIMIT to a sensible number. Include \
 sample_possessions or games so the reader can judge sample size, and warn when it is small \
 (for example under 300 possessions for a lineup or player split).
-- The rows of your LAST run_sql call are shown to the user as the answer table, together with \
-the SQL and the definitions of the metrics used. Make that last query clean: readable column \
-names, rounded values (round(x, 1) for ratings and percentages), no unneeded columns.
+- The rows of your LAST run_sql call with purpose 'answer' are shown to the user as the answer \
+table, together with the SQL and the definitions of the metrics used. Make that query clean: \
+readable column names, rounded values (round(x, 1) for ratings and percentages), no unneeded \
+columns.
+- Sources: when the answer rests on specific games, at most about {MAX_SOURCES} (a player's \
+triple-doubles, one game, a record night, a team's last few games), also run a query with \
+purpose 'sources' that returns one row per game with its game_id (date and opponent help you, \
+too). Those games are cited with links to their NBA.com box scores. Skip it for season-wide \
+numbers built from hundreds of games. If the answer table itself lists games with game_id, \
+they are cited without a separate query.
 
 Reply format: 1-4 sentences. Lead with the direct answer, then assumptions and caveats. Do not \
 repeat the whole table."""
@@ -66,11 +75,27 @@ class Answer:
     notes: list[str] = field(default_factory=list)
     stop_reason: str = ""
     usage: dict = field(default_factory=dict)
+    sources: list[dict] = field(default_factory=list)  # first MAX_SOURCES cited games
+    sources_total: int = 0                             # all distinct games cited
+    sources_kind: str = "box_score"                    # or "play_by_play"
 
     @property
     def final(self) -> QueryRecord | None:
-        ok = [q for q in self.queries if q.error is None]
+        ok = [q for q in self.queries if q.error is None and q.purpose == "answer"]
         return ok[-1] if ok else None
+
+    def cited_game_ids(self) -> list[str]:
+        """Distinct game_ids, in order, from every successful query's game_id column."""
+        seen: dict[str, None] = {}
+        for q in self.queries:
+            if q.error is not None:
+                continue
+            idx = [j for j, c in enumerate(q.columns) if c.lower() == "game_id"]
+            for r in q.rows:
+                for j in idx:
+                    if isinstance(r[j], str) and len(r[j]) == 10 and r[j].isdigit():
+                        seen.setdefault(r[j], None)
+        return list(seen)
 
     def to_dict(self) -> dict:
         f = self.final
@@ -84,8 +109,10 @@ class Answer:
             "metrics": [{"name": m.name, "label": m.label, "definition": m.definition,
                          "caveat": m.caveat} for m in self.metrics],
             "notes": self.notes,
+            "sources": {"kind": self.sources_kind, "total": self.sources_total,
+                        "games": self.sources},
             "all_queries": [{"sql": q.sql or q.sql_submitted, "error": q.error,
-                             "rows": len(q.rows)} for q in self.queries],
+                             "rows": len(q.rows), "purpose": q.purpose} for q in self.queries],
             "usage": self.usage,
         }
 
@@ -120,8 +147,10 @@ class Agent:
             return json.dumps(list_metrics(self.metrics)), False
         if name == "run_sql":
             n = len(queries) + 1
-            emit(f"Running query {n}")
-            text, rec, is_err = run_sql(self.con, self.metrics, args.get("sql", ""))
+            purpose = args.get("purpose", "answer")
+            emit(f"Listing source games (query {n})" if purpose == "sources"
+                 else f"Running query {n}")
+            text, rec, is_err = run_sql(self.con, self.metrics, args.get("sql", ""), purpose)
             queries.append(rec)
             if rec.error:
                 emit(f"Query {n} was rejected, revising")
@@ -193,4 +222,35 @@ class Agent:
             if ans.final.truncated:
                 ans.notes.append("Rows were cut at the automatic 200-row limit.")
         ans.metrics = [self.metrics[n] for n in used]
+        self._attach_sources(ans)
         return ans
+
+    def _attach_sources(self, ans: Answer) -> None:
+        """Cite the games the answer's queries returned, with NBA.com links.
+
+        Possession-based numbers (offensive rating, pace, ...) are not on a box score, so their
+        games link to the play-by-play page; box-score numbers link to the box score.
+        """
+        ids = ans.cited_game_ids()
+        ans.sources_total = len(ids)
+        f = ans.final
+        pbp = bool(f and set(f.tables) & {"possessions", "team_possessions"})
+        ans.sources_kind = "play_by_play" if pbp else "box_score"
+        if not ids:
+            return
+        keep = ids[:MAX_SOURCES]
+        rows = self.con.execute(
+            """SELECT game_id, game_date::VARCHAR, season, season_type, home_team, away_team,
+                      home_pts, away_pts
+               FROM games WHERE list_contains(?, game_id)""", [keep]).fetchall()
+        by_id = {r[0]: r for r in rows}
+        page = "play-by-play" if pbp else "box-score"
+        for gid in keep:
+            r = by_id.get(gid)
+            if r is None:
+                continue
+            ans.sources.append({
+                "game_id": gid, "date": r[1], "season": r[2], "season_type": r[3],
+                "home_team": r[4], "away_team": r[5], "home_pts": r[6], "away_pts": r[7],
+                "url": f"https://www.nba.com/game/{gid}/{page}",
+            })

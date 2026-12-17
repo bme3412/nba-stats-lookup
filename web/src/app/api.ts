@@ -14,6 +14,21 @@ export type Answer = {
   sql: string | null;
   metrics: MetricDef[];
   notes: string[];
+  sources: {
+    kind: "box_score" | "play_by_play";
+    total: number;
+    games: {
+      game_id: string;
+      date: string;
+      season: string;
+      season_type: string;
+      home_team: string;
+      away_team: string;
+      home_pts: number;
+      away_pts: number;
+      url: string;
+    }[];
+  };
   all_queries: { sql: string; error: string | null; rows: number }[];
   usage: Record<string, number>;
 };

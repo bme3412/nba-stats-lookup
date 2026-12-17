@@ -57,6 +57,15 @@ def render(ans: Answer, show_all: bool = False) -> str:
     for q in qs:
         out.append(f"{BOLD}SQL{RESET}" + (f" (error: {q.error})" if q.error else ""))
         out.append(DIM + (q.sql or q.sql_submitted) + RESET)
+    if ans.sources:
+        page = "play-by-play" if ans.sources_kind == "play_by_play" else "box scores"
+        out.append(f"{BOLD}Sources{RESET} ({ans.sources_total} game"
+                   f"{'s' if ans.sources_total != 1 else ''}, NBA.com {page})")
+        for g in ans.sources:
+            out.append(f"  {g['date']}  {g['away_team']} {g['away_pts']} @ {g['home_team']} "
+                       f"{g['home_pts']}  {DIM}{g['url']}{RESET}")
+        if ans.sources_total > len(ans.sources):
+            out.append(f"{DIM}  … and {ans.sources_total - len(ans.sources)} more{RESET}")
     u = ans.usage
     out.append(f"{DIM}{len(ans.queries)} queries; tokens in {u.get('input_tokens', 0)} "
                f"(+{u.get('cache_read_input_tokens', 0)} cached), out "

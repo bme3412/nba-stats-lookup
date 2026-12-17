@@ -94,6 +94,51 @@ function fmt(v: unknown): string {
   return String(v);
 }
 
+const GAME_ID_RE = /^\d{10}$/;
+
+function Sources({ a }: { a: Answer }) {
+  const src = a.sources;
+  if (!src || src.games.length === 0) return null;
+  const pbp = src.kind === "play_by_play";
+  return (
+    <section className={s.sources} aria-label="Sources">
+      <h3>
+        Sources
+        <span>
+          {src.total} game{src.total === 1 ? "" : "s"} · NBA.com {pbp ? "play-by-play" : "box scores"}
+        </span>
+      </h3>
+      {pbp && (
+        <p className={s.sourcesNote}>
+          This number is calculated from play-by-play, so it does not appear on a box score.
+        </p>
+      )}
+      <ol>
+        {src.games.map((g) => {
+          const homeWon = g.home_pts > g.away_pts;
+          return (
+            <li key={g.game_id}>
+              <span className={s.srcDate}>{shortDate(g.date)}</span>
+              <span className={s.srcGame}>
+                <span className={homeWon ? undefined : s.won}>{g.away_team} {g.away_pts}</span>
+                {" @ "}
+                <span className={homeWon ? s.won : undefined}>{g.home_team} {g.home_pts}</span>
+                {g.season_type === "Playoffs" && <span className={s.srcTag}>Playoffs</span>}
+              </span>
+              <a href={g.url} target="_blank" rel="noopener noreferrer">
+                {pbp ? "Play-by-play" : "Box score"} ↗
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+      {src.total > src.games.length && (
+        <p className={s.sourcesNote}>… and {src.total - src.games.length} more games</p>
+      )}
+    </section>
+  );
+}
+
 function ResultTable({ a }: { a: Answer }) {
   if (!a.columns.length) return null;
   const numeric = a.columns.map((_, j) =>
@@ -116,7 +161,13 @@ function ResultTable({ a }: { a: Answer }) {
             <tr key={i}>
               {r.map((v, j) => (
                 <td key={j} className={numeric[j] ? s.num : undefined}>
-                  {fmt(v)}
+                  {a.columns[j].toLowerCase() === "game_id" && typeof v === "string" && GAME_ID_RE.test(v) ? (
+                    <a href={`https://www.nba.com/game/${v}/box-score`} target="_blank" rel="noopener noreferrer">
+                      {v}
+                    </a>
+                  ) : (
+                    fmt(v)
+                  )}
                 </td>
               ))}
             </tr>
@@ -209,6 +260,8 @@ function TurnView({ turn, now, teams }: { turn: Turn; now: number; teams: Team[]
           />
 
           <ResultTable a={a} />
+
+          <Sources a={a} />
 
           {a.metrics.length > 0 && (
             <dl className={s.defs}>

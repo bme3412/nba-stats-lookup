@@ -192,3 +192,34 @@ def test_connections_can_coexist_and_stay_locked(db):
             b.execute(sql)
     a.close()
     b.close()
+
+
+def test_sources_query_is_cited_not_shown(db):
+    events = []
+    agent = Agent(client=FakeClient([
+        message("tool_use", block("tool_use", id="t1", name="run_sql", input={
+            "sql": "SELECT game_id, game_date FROM games", "purpose": "sources"})),
+        message("tool_use", block("tool_use", id="t2", name="run_sql", input={
+            "sql": "SELECT count(*) AS n FROM games", "purpose": "answer"})),
+        message("end_turn", block("text", text="One game.")),
+    ]), db_path=db)
+    ans = agent.ask("q", on_event=events.append)
+    assert ans.final.columns == ["n"]                 # the sources query is not the answer table
+    assert ans.sources_total == 1 and ans.sources_kind == "box_score"
+    g = ans.sources[0]
+    assert g["game_id"] == "0022400001" and g["home_team"] == "BOS"
+    assert g["url"] == "https://www.nba.com/game/0022400001/box-score"
+    assert "Listing source games (query 1)" in events
+    assert ans.to_dict()["sources"]["games"][0]["url"] == g["url"]
+
+
+def test_possession_answers_cite_play_by_play(db):
+    agent = Agent(client=FakeClient([
+        message("tool_use", block("tool_use", id="t1", name="run_sql", input={
+            "sql": "SELECT game_id, sum(points) AS pts FROM possessions GROUP BY 1",
+            "purpose": "answer"})),
+        message("end_turn", block("text", text="Points.")),
+    ]), db_path=db)
+    ans = agent.ask("q")
+    assert ans.sources_kind == "play_by_play"
+    assert ans.sources and ans.sources[0]["url"].endswith("/play-by-play")

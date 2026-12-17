@@ -136,8 +136,13 @@ the feed is provably wrong.
   final query used.
 - Defaults: no season means the current season, no season type means Regular Season, and
   the answer says so. If the final query has no season filter, the answer gets a note.
-- Answer = text + rows of the LAST successful run_sql + its SQL + metric definitions
-  (`Answer.to_dict()` is the JSON contract for the Phase 5 API).
+- Answer = text + rows of the LAST successful run_sql with purpose 'answer' + its SQL + metric
+  definitions + sources (`Answer.to_dict()` is the JSON contract for the Phase 5 API).
+- Sources: `run_sql` takes `purpose` ('answer' | 'sources'). A 'sources' query lists the games
+  an answer rests on (game_id column) and is never the answer table. Every game_id returned by
+  a successful query is cited (first 25 listed, `sources.total` counts all) with an NBA.com link:
+  `/box-score` when the answer query reads only box-score tables, `/play-by-play` when it reads
+  possessions/team_possessions (those numbers are not on a box score).
 
 ## API and UI (Phase 5)
 - `src/api/server.py` (FastAPI, 127.0.0.1:8000 only, no auth): `GET /api/meta`, `POST /api/ask`,
