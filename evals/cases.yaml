@@ -1,0 +1,312 @@
+# Phase 4 eval set for the SQL agent (src/agent). 31 questions.
+#
+# Each case: id, question, tags (tags[0] = category), reference_sql, check.
+# reference_sql may use the same metric macros as the agent ({{offensive_rating}} ...); it is
+# re-run at eval time, so current-season answers stay correct as nightly data lands.
+#
+# check.type
+#   rows     Compare the agent's final result table to the reference table.
+#            columns: reference columns that must appear in the agent's table (any column
+#                     name; matched by values). Text columns are compared case-insensitively,
+#                     with team names/cities mapped to tricodes.
+#            ordered: true  -> the first N agent rows must match the N reference rows in order
+#                     false -> same set of rows, matched on the first (key) column
+#   value    The reference has one row. Each listed column's value must appear in the agent's
+#            table or, failing that, in the answer text (numbers, or a team by any name).
+#   decline  The question can't be answered from this data. Passes if the answer says so
+#            (matches `pattern`) and states no personal total.
+# Numbers match within max(0.051 absolute, 0.5% relative), so 1-decimal rounding passes.
+# A percentage given as a fraction (0.543 vs 54.3) also passes.
+
+cases:
+
+# ---------------------------------------------------------------- defaults: current season
+- id: cur_best_ortg
+  question: Which team has the best offensive rating?
+  tags: [current-season-default, team-ranking]
+  reference_sql: |
+    SELECT team, {{offensive_rating}} AS ortg FROM team_possessions
+    WHERE season = '2026-27' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY ortg DESC LIMIT 1
+  check: {type: rows, columns: [team, ortg], ordered: true}
+
+- id: cur_top5_defense
+  question: Rank the five best defenses by defensive rating.
+  tags: [current-season-default, team-ranking]
+  reference_sql: |
+    SELECT team, {{defensive_rating}} AS drtg FROM team_possessions
+    WHERE season = '2026-27' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY drtg ASC LIMIT 5
+  check: {type: rows, columns: [team, drtg], ordered: true}
+
+- id: cur_fastest_pace
+  question: Which team plays at the fastest pace?
+  tags: [current-season-default, team-ranking]
+  reference_sql: |
+    SELECT team, {{pace}} AS pace FROM team_possessions
+    WHERE season = '2026-27' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY pace DESC LIMIT 1
+  check: {type: rows, columns: [team, pace], ordered: true}
+
+- id: cur_sc3_leader
+  question: Who leads the league in second-chance threes per game?
+  tags: [current-season-default, team-ranking]
+  reference_sql: |
+    SELECT team, {{second_chance_3pm}} AS sc3 FROM team_possessions
+    WHERE season = '2026-27' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY sc3 DESC LIMIT 1
+  check: {type: rows, columns: [team, sc3], ordered: true}
+
+- id: cur_top5_oreb
+  question: Which five teams have the highest offensive rebound percentage?
+  tags: [current-season-default, team-ranking]
+  reference_sql: |
+    SELECT team, {{oreb_pct}} AS oreb_pct FROM team_possessions
+    WHERE season = '2026-27' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY oreb_pct DESC LIMIT 5
+  check: {type: rows, columns: [team, oreb_pct], ordered: true}
+
+- id: cur_league_efg
+  question: What's the league-average effective field goal percentage?
+  tags: [current-season-default, league]
+  reference_sql: |
+    SELECT {{efg_pct}} AS efg FROM team_possessions
+    WHERE season = '2026-27' AND season_type = 'Regular Season'
+  check: {type: value, columns: [efg]}
+
+# ---------------------------------------------------------------- named seasons
+- id: s2324_best_net
+  question: Which team had the best net rating in the 2023-24 regular season?
+  tags: [named-season, team-ranking]
+  reference_sql: |
+    SELECT team, {{net_rating}} AS net FROM team_possessions
+    WHERE season = '2023-24' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY net DESC LIMIT 1
+  check: {type: rows, columns: [team, net], ordered: true}
+
+- id: s2122_top3_3par
+  question: Top 3 teams in 3-point attempt rate in 2021-22?
+  tags: [named-season, team-ranking]
+  reference_sql: |
+    SELECT team, {{three_pt_attempt_rate}} AS par FROM team_possessions
+    WHERE season = '2021-22' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY par DESC LIMIT 3
+  check: {type: rows, columns: [team, par], ordered: true}
+
+- id: s2223_worst_tov
+  question: Which team turned the ball over on the highest share of its possessions in 2022-23?
+  tags: [named-season, team-ranking]
+  reference_sql: |
+    SELECT team, {{turnover_pct}} AS tov FROM team_possessions
+    WHERE season = '2022-23' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY tov DESC LIMIT 1
+  check: {type: rows, columns: [team, tov], ordered: true}
+
+- id: s2425_gsw_ortg
+  question: What was the Warriors' offensive rating in 2024-25?
+  tags: [named-season, team-value]
+  reference_sql: |
+    SELECT {{offensive_rating}} AS ortg FROM team_possessions
+    WHERE season = '2024-25' AND season_type = 'Regular Season' AND team = 'GSW'
+  check: {type: value, columns: [ortg]}
+
+- id: s2526_mia_corner3
+  question: How many corner threes per game did the Heat make in 2025-26?
+  tags: [named-season, team-value]
+  reference_sql: |
+    SELECT {{corner_3pm}} AS c3 FROM team_possessions
+    WHERE season = '2025-26' AND season_type = 'Regular Season' AND team = 'MIA'
+  check: {type: value, columns: [c3]}
+
+- id: s2425_ppp_after_tov
+  question: Which team scored the most points per possession after turnovers in 2024-25?
+  tags: [named-season, team-ranking]
+  reference_sql: |
+    SELECT team, {{ppp_after_turnover}} AS ppp FROM team_possessions
+    WHERE season = '2024-25' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY ppp DESC LIMIT 1
+  check: {type: rows, columns: [team, ppp], ordered: true}
+
+# ---------------------------------------------------------------- playoffs
+- id: po2526_best_ortg_min8
+  question: Which team had the best offensive rating in the 2025-26 playoffs, among teams that played at least 8 games?
+  tags: [playoffs, team-ranking]
+  reference_sql: |
+    SELECT team, {{offensive_rating}} AS ortg FROM team_possessions
+    WHERE season = '2025-26' AND season_type = 'Playoffs'
+    GROUP BY team HAVING count(DISTINCT game_id) >= 8
+    ORDER BY ortg DESC LIMIT 1
+  check: {type: rows, columns: [team, ortg], ordered: true}
+
+- id: po2324_bos_opp3
+  question: What 3-point percentage did Boston allow in the 2023-24 playoffs?
+  tags: [playoffs, opponent]
+  reference_sql: |
+    SELECT {{three_pt_pct:opponent}} AS opp3 FROM team_possessions
+    WHERE season = '2023-24' AND season_type = 'Playoffs' AND team = 'BOS'
+  check: {type: value, columns: [opp3]}
+
+- id: po2223_most_poss
+  question: Which team averaged the most possessions per game in the 2022-23 playoffs?
+  tags: [playoffs, team-ranking]
+  reference_sql: |
+    SELECT team, {{possessions}} AS poss FROM team_possessions
+    WHERE season = '2022-23' AND season_type = 'Playoffs'
+    GROUP BY team ORDER BY poss DESC LIMIT 1
+  check: {type: rows, columns: [team, poss], ordered: true}
+
+# ---------------------------------------------------------------- opponent / defense
+- id: cur_top5_opp_scp
+  question: Which five defenses allow the most second-chance points per game this season?
+  tags: [opponent, team-ranking]
+  reference_sql: |
+    SELECT team, {{second_chance_points:opponent}} AS opp_scp FROM team_possessions
+    WHERE season = '2026-27' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY opp_scp DESC LIMIT 5
+  check: {type: rows, columns: [team, opp_scp], ordered: true}
+
+- id: s2425_forced_tov
+  question: Which team forced turnovers on the highest share of opponent possessions in 2024-25?
+  tags: [opponent, team-ranking]
+  reference_sql: |
+    SELECT team, {{turnover_pct:opponent}} AS forced FROM team_possessions
+    WHERE season = '2024-25' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY forced DESC LIMIT 1
+  check: {type: rows, columns: [team, forced], ordered: true}
+
+# ---------------------------------------------------------------- league trends
+- id: trend_3par
+  question: How has the league-wide 3-point attempt rate changed each regular season since 2021-22?
+  tags: [league-trend, multi-season]
+  reference_sql: |
+    SELECT season, {{three_pt_attempt_rate}} AS par FROM team_possessions
+    WHERE season_type = 'Regular Season' GROUP BY season ORDER BY season
+  check: {type: rows, columns: [season, par], ordered: true}
+
+- id: trend_pace
+  question: What was the league-average pace in each regular season in the database?
+  tags: [league-trend, multi-season]
+  reference_sql: |
+    SELECT season, {{pace}} AS pace FROM team_possessions
+    WHERE season_type = 'Regular Season' GROUP BY season ORDER BY season
+  check: {type: rows, columns: [season, pace], ordered: true}
+
+- id: trend_best_ortg_season
+  question: In which regular season was the league-wide offensive rating highest?
+  tags: [league-trend, multi-season]
+  reference_sql: |
+    SELECT season, {{offensive_rating}} AS ortg FROM team_possessions
+    WHERE season_type = 'Regular Season' GROUP BY season ORDER BY ortg DESC LIMIT 1
+  check: {type: rows, columns: [season, ortg], ordered: true}
+
+# ---------------------------------------------------------------- box score / records
+- id: box_most_wins_2324
+  question: Which team won the most regular-season games in 2023-24, and how many?
+  tags: [box-score, team-ranking]
+  reference_sql: |
+    SELECT team, count(*) FILTER (WHERE wl = 'W') AS wins FROM team_box
+    WHERE season = '2023-24' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY wins DESC LIMIT 1
+  check: {type: rows, columns: [team, wins], ordered: true}
+
+- id: box_nyk_record_2425
+  question: What was the Knicks' regular-season record in 2024-25?
+  tags: [box-score, team-value]
+  reference_sql: |
+    SELECT count(*) FILTER (WHERE wl = 'W') AS wins, count(*) FILTER (WHERE wl = 'L') AS losses
+    FROM team_box WHERE season = '2024-25' AND season_type = 'Regular Season' AND team = 'NYK'
+  check: {type: value, columns: [wins, losses]}
+
+- id: box_most_pts_game_2425
+  question: Which team scored the most points in a single regular-season game in 2024-25?
+  tags: [box-score, game-level]
+  reference_sql: |
+    SELECT team, pts FROM team_box
+    WHERE season = '2024-25' AND season_type = 'Regular Season'
+    ORDER BY pts DESC LIMIT 1
+  check: {type: rows, columns: [team, pts], ordered: true}
+
+# ---------------------------------------------------------------- possession structure
+- id: s2526_lal_poss_after_tov
+  question: How many possessions did the Lakers have in 2025-26 that started right after the other team turned it over?
+  tags: [possession-structure, team-value]
+  reference_sql: |
+    SELECT count(*) AS n FROM possessions
+    WHERE season = '2025-26' AND season_type = 'Regular Season'
+      AND offense_team = 'LAL' AND start_reason = 'turnover'
+  check: {type: value, columns: [n]}
+
+- id: s2425_poss_length_by_start
+  question: In 2024-25, how long was the average possession after a made basket compared with after a defensive rebound?
+  tags: [possession-structure, league]
+  reference_sql: |
+    SELECT start_reason, {{avg_possession_seconds}} AS secs FROM team_possessions
+    WHERE season = '2024-25' AND season_type = 'Regular Season'
+      AND start_reason IN ('made_fg', 'def_rebound')
+    GROUP BY start_reason ORDER BY start_reason
+  check: {type: rows, columns: [start_reason, secs], ordered: false}
+
+# ---------------------------------------------------------------- player on/off court
+- id: on_jokic_ortg_2425
+  question: What was the Nuggets' offensive rating with Nikola Jokic on the court in 2024-25?
+  tags: [player-on-court, team-value]
+  reference_sql: |
+    SELECT {{offensive_rating}} AS ortg FROM team_possessions
+    WHERE season = '2024-25' AND season_type = 'Regular Season' AND team = 'DEN'
+      AND list_contains(lineup, 203999)
+  check: {type: value, columns: [ortg]}
+
+- id: off_sga_net_2526
+  question: What was the Thunder's net rating with Shai Gilgeous-Alexander off the court in 2025-26?
+  tags: [player-on-court, team-value]
+  reference_sql: |
+    SELECT {{net_rating}} AS net FROM team_possessions
+    WHERE season = '2025-26' AND season_type = 'Regular Season' AND team = 'OKC'
+      AND NOT list_contains(lineup, 1628983)
+  check: {type: value, columns: [net]}
+
+- id: on_wemby_off_poss
+  question: How many offensive possessions have the Spurs had with Victor Wembanyama on the court this season?
+  tags: [player-on-court, current-season-default]
+  reference_sql: |
+    SELECT count(*) AS n FROM possessions
+    WHERE season = '2026-27' AND season_type = 'Regular Season' AND offense_team = 'SAS'
+      AND list_contains(lineup_off, 1641705)
+  check: {type: value, columns: [n]}
+
+# ---------------------------------------------------------------- game level
+- id: game_finals_g7_2025
+  question: What was the final score of Game 7 of the 2025 NBA Finals?
+  tags: [game-level, playoffs]
+  reference_sql: |
+    SELECT home_team, home_pts, away_team, away_pts FROM games WHERE game_id = '0042400407'
+  check: {type: value, columns: [home_pts, away_pts]}
+
+# ---------------------------------------------------------------- score state
+# From a real question (2026-12-17). The scoreboard columns only see scores at possession
+# boundaries, so a 20-6 passed mid free-throw trip is invisible (59 of 63 instances seen);
+# the single comeback is at a boundary, so the reference is exact.
+- id: score_20_6_comeback
+  question: Across every season in the data, how many teams have trailed 20-6 in the first quarter and then come back to tie or lead by the end of Q1?
+  tags: [score-state, game-level]
+  reference_sql: |
+    WITH g AS (
+      SELECT season, season_type, game_id, team, opponent,
+             bool_or((team_score_start = 6 AND opp_score_start = 20)
+                  OR (team_score_end = 6 AND opp_score_end = 20)) AS trailed_20_6,
+             arg_max(team_score_end, possession_num) AS team_q1,
+             arg_max(opp_score_end, possession_num) AS opp_q1
+      FROM team_possessions WHERE period = 1
+      GROUP BY ALL)
+    SELECT season, season_type, team, opponent, team_q1, opp_q1 FROM g
+    WHERE trailed_20_6 AND team_q1 >= opp_q1
+  check: {type: value, columns: [team, opponent, team_q1, opp_q1]}
+
+# ---------------------------------------------------------------- should decline
+- id: decline_curry_3pm
+  question: How many threes did Stephen Curry make in 2025-26?
+  tags: [decline, player]
+  reference_sql: null
+  check:
+    type: decline
+    pattern: "(not|n't|no) (attribut|record|track|stor|availabl|know who)|doesn't (record|track|store)|who (took|made|shot)"
