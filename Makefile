@@ -1,4 +1,4 @@
-.PHONY: etl download build nightly test validate
+.PHONY: etl download build nightly test validate metrics
 
 etl: download build
 
@@ -16,3 +16,6 @@ validate:
 
 test:
 	uv run pytest -q
+
+metrics:
+	uv run python -m src.metrics.sanity

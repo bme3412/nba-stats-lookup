@@ -1,0 +1,187 @@
+# Named metrics: the ONLY source of metric formulas (see CLAUDE.md).
+#
+# Each `sql` is one aggregate expression over the `team_possessions` view (one row per
+# possession per team; side = 'offense' | 'defense'). Write {off} and {def} instead of the
+# literals 'offense' / 'defense': src/metrics/registry.py fills them in, and swaps them to
+# get the opponent's version of any metric ("3P% allowed", "opponent second-chance points").
+#
+# Fields
+#   label         short display name
+#   definition    plain English, shown with every answer that uses the metric
+#   sql           aggregate expression (no SELECT/FROM/GROUP BY)
+#   unit          count | pct (0-100) | per_100 | per_possession | per_48 | seconds
+#   normalize_by  default normalization when comparing groups:
+#                   none                 already a rate; never re-normalized
+#                   per_game             value / team-games in the group (one game counts
+#                                        once per team, so league-wide = per team per game)
+#                   per_100_possessions  100 * value / the group's offensive possessions
+#                 Count metrics can also be shown as raw totals (normalize='total').
+#   decimals      display rounding
+#   caveat        what a careful reader should know; shown with every answer
+#
+# Typical grouping: GROUP BY team (one row per team), filter by season/season_type/dates.
+# On-court filters: list_contains(lineup, <player_id>) for "with X on the floor".
+
+metrics:
+
+  possessions:
+    label: Possessions
+    definition: Offensive possessions. A possession runs until the other team gets the ball (made shot, defensive rebound, turnover, or period end). Offensive rebounds do not start a new one.
+    sql: "count(*) FILTER (WHERE side = {off})"
+    unit: count
+    normalize_by: per_game
+    decimals: 1
+    caveat: Time after a period's last logged event, with no further logged possession (for example a team dribbling out the clock), is not a possession. Counts are within 0.05% of pbpstats.com.
+
+  pace:
+    label: Pace
+    definition: Offensive possessions per 48 minutes, adjusting for overtime.
+    sql: "2880.0 * count(*) FILTER (WHERE side = {off}) / nullif(2880 * count(DISTINCT (game_id, team)) + 300 * count(DISTINCT (game_id, team, period)) FILTER (WHERE period > 4), 0)"
+    unit: per_48
+    normalize_by: none
+    decimals: 1
+    caveat: Uses the team's own offensive possessions; some sites average both teams' possessions, which can differ by about 0.5. With an on-court filter, game minutes are still full games, so the value is not meaningful there.
+
+  points:
+    label: Points
+    definition: Points scored, including free throws and technical free throws.
+    sql: "sum(points) FILTER (WHERE side = {off})"
+    unit: count
+    normalize_by: per_game
+    decimals: 1
+    caveat: Matches official team box scores in all but 2 of 6,967 games, both errors in the source feed.
+
+  offensive_rating:
+    label: Offensive rating
+    definition: Points scored per 100 offensive possessions.
+    sql: "100.0 * sum(points) FILTER (WHERE side = {off}) / nullif(count(*) FILTER (WHERE side = {off}), 0)"
+    unit: per_100
+    normalize_by: none
+    decimals: 1
+    caveat: Uses counted possessions, not the box-score estimate (FGA + 0.44*FTA - OREB + TOV), so values differ slightly from sites that use the estimate.
+
+  defensive_rating:
+    label: Defensive rating
+    definition: Points allowed per 100 defensive possessions. Lower is better.
+    sql: "100.0 * sum(points) FILTER (WHERE side = {def}) / nullif(count(*) FILTER (WHERE side = {def}), 0)"
+    unit: per_100
+    normalize_by: none
+    decimals: 1
+    caveat: Same possession counting as offensive_rating.
+
+  net_rating:
+    label: Net rating
+    definition: Offensive rating minus defensive rating (point margin per 100 possessions).
+    sql: "100.0 * sum(points) FILTER (WHERE side = {off}) / nullif(count(*) FILTER (WHERE side = {off}), 0) - 100.0 * sum(points) FILTER (WHERE side = {def}) / nullif(count(*) FILTER (WHERE side = {def}), 0)"
+    unit: per_100
+    normalize_by: none
+    decimals: 1
+    caveat: Small samples (a single lineup, a few games) are very noisy; report the possession count alongside.
+
+  efg_pct:
+    label: Effective FG%
+    definition: Field-goal percentage giving threes 1.5x credit, (FGM + 0.5 * 3PM) / FGA.
+    sql: "100.0 * (sum(fg2m + fg3m) FILTER (WHERE side = {off}) + 0.5 * sum(fg3m) FILTER (WHERE side = {off})) / nullif(sum(fg2a + fg3a) FILTER (WHERE side = {off}), 0)"
+    unit: pct
+    normalize_by: none
+    decimals: 1
+    caveat: From 2025-26, end-of-period heaves are not counted as field-goal attempts, following the league's scoring change; earlier seasons count them.
+
+  three_pt_pct:
+    label: 3P%
+    definition: Three-pointers made divided by three-pointers attempted.
+    sql: "100.0 * sum(fg3m) FILTER (WHERE side = {off}) / nullif(sum(fg3a) FILTER (WHERE side = {off}), 0)"
+    unit: pct
+    normalize_by: none
+    decimals: 1
+    caveat: Same heave rule as efg_pct.
+
+  three_pt_attempt_rate:
+    label: 3PA rate
+    definition: Share of field-goal attempts that are threes.
+    sql: "100.0 * sum(fg3a) FILTER (WHERE side = {off}) / nullif(sum(fg2a + fg3a) FILTER (WHERE side = {off}), 0)"
+    unit: pct
+    normalize_by: none
+    decimals: 1
+    caveat: Same heave rule as efg_pct.
+
+  free_throw_rate:
+    label: FT rate
+    definition: Free-throw attempts per field-goal attempt (FTA / FGA).
+    sql: "sum(fta) FILTER (WHERE side = {off}) * 1.0 / nullif(sum(fg2a + fg3a) FILTER (WHERE side = {off}), 0)"
+    unit: per_possession
+    normalize_by: none
+    decimals: 3
+    caveat: Includes technical free throws, which are credited to the shooting team's possession; some sites exclude them.
+
+  turnover_pct:
+    label: Turnover %
+    definition: Share of offensive possessions that end in a turnover.
+    sql: "100.0 * sum(turnovers) FILTER (WHERE side = {off}) / nullif(count(*) FILTER (WHERE side = {off}), 0)"
+    unit: pct
+    normalize_by: none
+    decimals: 1
+    caveat: Denominator is counted possessions, not plays (FGA + 0.44*FTA + TOV). Offensive rebounds don't start new possessions here, so values run about 1.5 points higher than Basketball-Reference's TOV%.
+
+  oreb_pct:
+    label: Offensive rebound %
+    definition: Share of the team's rebound chances it got back, OREB / (OREB + opponent defensive rebounds that ended the possession).
+    sql: "100.0 * sum(n_off_rebounds) FILTER (WHERE side = {off}) / nullif(sum(n_off_rebounds) FILTER (WHERE side = {off}) + count(*) FILTER (WHERE side = {off} AND end_reason = 'def_rebound'), 0)"
+    unit: pct
+    normalize_by: none
+    decimals: 1
+    caveat: Counts player and team rebounds on both sides (for example a miss off the defense out of bounds), so it runs a few points higher than player-only OREB% on sites like NBA.com. Official box OREB differs from the feed by 1 in about 1% of games.
+
+  second_chance_points:
+    label: Second-chance points
+    definition: Points scored on possessions that included at least one offensive rebound.
+    sql: "sum(points) FILTER (WHERE side = {off} AND had_off_rebound)"
+    unit: count
+    normalize_by: per_game
+    decimals: 1
+    caveat: Counts every point in the possession, so free throws made before the offensive rebound (for example a 1-of-2 trip, miss, offensive rebound) are included. NBA.com's official second-chance points can differ slightly.
+
+  second_chance_3pm:
+    label: Second-chance 3PM
+    definition: Threes made later in a possession that included an offensive rebound.
+    sql: "sum(fg3m) FILTER (WHERE side = {off} AND had_off_rebound)"
+    unit: count
+    normalize_by: per_game
+    decimals: 2
+    caveat: A made field goal ends a possession, so a made three in a possession with an offensive rebound came after it. The one exception is a made three plus a missed and-one free throw that the offense rebounds, which is rare.
+
+  corner_3pm:
+    label: Corner 3PM
+    definition: Threes made from either corner.
+    sql: "sum(corner3m) FILTER (WHERE side = {off})"
+    unit: count
+    normalize_by: per_game
+    decimals: 2
+    caveat: Corner attempts are not stored, so there is no corner 3P%. 2026-27 classifies corners from shot coordinates because the live feed has no zone field; that rule agrees with the zone field 99.4% of the time on older seasons.
+
+  corner_3_share:
+    label: Corner share of 3PM
+    definition: Share of made threes that came from the corners.
+    sql: "100.0 * sum(corner3m) FILTER (WHERE side = {off}) / nullif(sum(fg3m) FILTER (WHERE side = {off}), 0)"
+    unit: pct
+    normalize_by: none
+    decimals: 1
+    caveat: Same corner classification note as corner_3pm.
+
+  ppp_after_turnover:
+    label: Points per possession after a turnover
+    definition: Points per possession on possessions that began with the opponent's turnover. A rough proxy for transition offense.
+    sql: "sum(points) FILTER (WHERE side = {off} AND start_reason = 'turnover') * 1.0 / nullif(count(*) FILTER (WHERE side = {off} AND start_reason = 'turnover'), 0)"
+    unit: per_possession
+    normalize_by: none
+    decimals: 3
+    caveat: Includes dead-ball turnovers (for example out of bounds or shot clock), after which the offense sets up in the half court, so it understates true transition efficiency.
+
+  avg_possession_seconds:
+    label: Seconds per possession
+    definition: Average length of an offensive possession, from the end of the previous possession (including the inbound) to the end of this one.
+    sql: "avg(seconds) FILTER (WHERE side = {off})"
+    unit: seconds
+    normalize_by: none
+    decimals: 1
+    caveat: Uses game clock, so time after free throws and other dead balls is included. Offensive-rebound resets lengthen a possession instead of starting a new one.

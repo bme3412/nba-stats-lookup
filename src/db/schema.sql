@@ -70,3 +70,16 @@ CREATE OR REPLACE TABLE possessions (
     seconds             DOUBLE NOT NULL,
     PRIMARY KEY (game_id, possession_num)
 );
+
+-- One row per (possession, team): side = 'offense' for the team with the ball, 'defense'
+-- for the other. Every metric in metrics.yaml is an aggregate over this view, grouped by
+-- team (or league-wide), so offense, defense and net metrics share one GROUP BY.
+--   lineup     = this team's five on court; opp_lineup = the opponent's five.
+CREATE OR REPLACE VIEW team_possessions AS
+SELECT 'offense' AS side, offense_team AS team, defense_team AS opponent,
+       lineup_off AS lineup, lineup_def AS opp_lineup, *
+FROM possessions
+UNION ALL
+SELECT 'defense' AS side, defense_team AS team, offense_team AS opponent,
+       lineup_def AS lineup, lineup_off AS opp_lineup, *
+FROM possessions;

@@ -94,6 +94,19 @@ the feed is provably wrong.
   `sql`, `definition`, `normalize_by` and `caveat`.
 - The agent's database connection is read-only. Only SELECT, only allowlisted tables.
 
+## Metrics (Phase 2)
+- `metrics.yaml` (repo root) holds every metric: `label`, `definition`, `sql`, `unit`,
+  `normalize_by`, `decimals`, `caveat`. Each `sql` is ONE aggregate expression over the
+  `team_possessions` view (one row per possession per team, `side` = 'offense'/'defense'),
+  written with `{off}`/`{def}` placeholders, never literal side strings.
+- `src/metrics/registry.py`: `load_metrics()` validates (sqlglot parse, known columns, aggregate
+  only, no subqueries); `render_query(names, group_by, where, perspective, normalize)` builds
+  the SELECT. `perspective='opponent'` swaps sides (gives "allowed" numbers).
+  `per_game` = per team-game.
+- Answers must use metric `sql` verbatim (via the registry), and show `definition` and `caveat`.
+- `make metrics` writes reports/metrics_league.csv and metrics_vs_box.csv (team-season gaps vs
+  official box for points/eFG/3P%/3PA rate/FT rate, which must stay under 0.1).
+
 ## Layout
 - `src/etl/`: `download.py` (nba_data bulk), `nba_api_client.py` (cached/paced nba_api),
   `parse_possessions.py` (the possession state machine), `load.py` (Parquet + warehouse +
