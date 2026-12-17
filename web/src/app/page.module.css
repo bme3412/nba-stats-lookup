@@ -481,6 +481,12 @@
   background: none;
 }
 
+.field {
+  flex: 1;
+  position: relative;
+  display: flex;
+}
+
 .composer textarea {
   flex: 1;
   resize: none;
@@ -489,7 +495,7 @@
   min-height: 50px;
   background: var(--paper-raised);
   border: 1.5px solid var(--ink);
-  border-radius: 2px;
+  border-radius: 14px;
   padding: 12px 14px;
   font-size: 18px;
   line-height: 1.4;
@@ -510,13 +516,77 @@
   background: var(--accent);
   color: #fff;
   border: 1.5px solid var(--ink);
-  border-radius: 2px;
+  border-radius: 14px;
 }
 
 .composer button:disabled {
   background: var(--rule);
   color: var(--muted);
   cursor: default;
+}
+
+/* ---------- @-tag picker ---------- */
+
+.picker {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  list-style: none;
+  background: var(--paper-raised);
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgb(28 26 22 / 0.14);
+  padding: 4px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.pickerUp {
+  bottom: calc(100% + 6px);
+}
+
+.pickerDown {
+  top: calc(100% + 6px);
+}
+
+.picker li {
+  display: grid;
+  grid-template-columns: 58px 1fr auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.pickActive {
+  background: var(--accent-soft);
+}
+
+.pickKind {
+  font-family: var(--font-display-stack);
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.pickName {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.pickDetail {
+  font-family: var(--font-mono-stack);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* a tagged team or player in an asked question */
+.tag {
+  color: var(--accent);
 }
 
 .srOnly {

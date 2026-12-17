@@ -2,8 +2,10 @@
 
     uv run uvicorn src.api.server:app --host 127.0.0.1 --port 8000     (or: make api)
 
-GET  /api/meta          coverage, current season, metrics
-POST /api/ask           {question, session_id?} -> answer JSON (Answer.to_dict + session_id)
+GET  /api/meta          coverage, current season, metrics, teams
+GET  /api/entities?q=   teams and players matching q, for @-tagging (accent-insensitive)
+POST /api/ask           {question, session_id?, mentions?} -> answer JSON (Answer.to_dict +
+                        session_id); mentions = [{kind: team|player, id, name}] tagged with @
 POST /api/ask/stream    same input; Server-Sent Events:
                           event: session  {"session_id"}
                           event: step     {"label"}         progress while the agent works
@@ -19,8 +21,10 @@ import threading
 import time
 import uuid
 
+from typing import Literal
+
 import anthropic
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -70,9 +74,16 @@ def get_session(session_id: str | None) -> tuple[str, Session]:
         return session_id, s
 
 
+class Mention(BaseModel):
+    kind: Literal["team", "player"]
+    id: str = Field(min_length=1, max_length=20)   # tricode or player_id
+    name: str = Field(min_length=1, max_length=80)
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
     session_id: str | None = None
+    mentions: list[Mention] = Field(default_factory=list, max_length=10)
 
 
 class ResetRequest(BaseModel):
@@ -99,15 +110,67 @@ def meta() -> dict:
     }
 
 
+def search_entities(con, q: str, limit: int = 8) -> list[dict]:
+    """Teams and players whose names match q (case- and accent-insensitive).
+
+    Prefix matches first, then current players before past ones.
+    """
+    q = q.strip()
+    if not q:
+        return [{"kind": "team", "id": t, "name": n, "detail": t}
+                for t, n in con.execute("SELECT team, full_name FROM teams ORDER BY full_name")
+                .fetchall()][:limit]
+    rows = con.execute("""
+        WITH k AS (SELECT strip_accents(lower(?)) AS k),
+        t AS (
+          SELECT 'team' AS kind, team AS id, full_name AS name, team AS detail,
+                 CASE WHEN lower(team) = k OR strip_accents(lower(full_name)) LIKE k || '%'
+                        OR strip_accents(lower(nickname)) LIKE k || '%'
+                        OR strip_accents(lower(city)) LIKE k || '%' THEN 0 ELSE 1 END AS pre,
+                 0 AS past
+          FROM teams, k
+          WHERE strip_accents(lower(full_name)) LIKE '%' || k || '%' OR lower(team) = k),
+        p AS (
+          SELECT 'player' AS kind, p.player_id::VARCHAR AS id, p.player_name AS name,
+                 coalesce(b.team, '') || ' · ' || p.first_season || ' to ' || p.last_season
+                   AS detail,
+                 CASE WHEN strip_accents(lower(p.player_name)) LIKE k || '%'
+                        OR strip_accents(lower(p.player_name)) LIKE '% ' || k || '%'
+                      THEN 0 ELSE 1 END AS pre,
+                 CASE WHEN p.last_season = (SELECT max(last_season) FROM players) THEN 0
+                      ELSE 1 END AS past
+          FROM players p CROSS JOIN k
+          LEFT JOIN (SELECT player_id, arg_max(team, game_date) AS team FROM player_box
+                     GROUP BY player_id) b USING (player_id)
+          WHERE strip_accents(lower(p.player_name)) LIKE '%' || k || '%')
+        SELECT kind, id, name, detail FROM (SELECT * FROM t UNION ALL SELECT * FROM p)
+        ORDER BY pre, past, kind DESC, name
+        LIMIT ?""", [q, limit]).fetchall()
+    return [{"kind": k, "id": i, "name": n, "detail": d} for k, i, n, d in rows]
+
+
+@app.get("/api/entities")
+def entities(q: str = Query("", max_length=40)) -> list[dict]:
+    con = connect()
+    try:
+        return search_entities(con, q)
+    finally:
+        con.close()
+
+
 @app.post("/api/ask")
 def ask(req: AskRequest) -> dict:
     sid, s = get_session(req.session_id)
     with s.lock:
         try:
-            ans = s.agent.ask(req.question.strip())
+            ans = s.agent.ask(req.question.strip(), mentions=_mentions(req))
         except anthropic.APIError as e:
             raise HTTPException(502, f"Claude API error: {e}") from None
     return {"session_id": sid, **ans.to_dict()}
+
+
+def _mentions(req: AskRequest) -> list[dict]:
+    return [m.model_dump() for m in req.mentions]
 
 
 def _sse(event: str, data: dict) -> str:
@@ -122,7 +185,7 @@ def ask_stream(req: AskRequest) -> StreamingResponse:
     def work() -> None:
         with s.lock:
             try:
-                ans = s.agent.ask(req.question.strip(),
+                ans = s.agent.ask(req.question.strip(), mentions=_mentions(req),
                                   on_event=lambda label: q.put(("step", {"label": label})))
                 q.put(("answer", {"session_id": sid, **ans.to_dict()}))
             except anthropic.APIError as e:

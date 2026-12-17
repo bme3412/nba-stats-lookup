@@ -223,3 +223,29 @@ def test_possession_answers_cite_play_by_play(db):
     ans = agent.ask("q")
     assert ans.sources_kind == "play_by_play"
     assert ans.sources and ans.sources[0]["url"].endswith("/play-by-play")
+
+
+def test_mentions_are_passed_as_exact_ids(db):
+    client = FakeClient([message("end_turn", block("text", text="ok"))])
+    agent = Agent(client=client, db_path=db)
+    agent.ask("How is @Nikola Jokić doing vs @Boston Celtics?", mentions=[
+        {"kind": "player", "id": "203999", "name": "Nikola Jokić"},
+        {"kind": "team", "id": "BOS", "name": "Boston Celtics"}])
+    sent = agent.messages[0]["content"]
+    assert sent.startswith("How is @Nikola Jokić")
+    assert "@Nikola Jokić = player_id 203999" in sent and "@Boston Celtics = team 'BOS'" in sent
+
+
+def test_entity_search(tmp_path):
+    from src.api.server import search_entities
+    con = duckdb.connect(str(tmp_path / "e.duckdb"))
+    con.execute((ROOT / "src" / "db" / "schema.sql").read_text())
+    con.execute("INSERT INTO teams VALUES (1,'DEN','Denver Nuggets','Denver','Nuggets'),"
+                "(2,'BOS','Boston Celtics','Boston','Celtics')")
+    con.execute("INSERT INTO players VALUES (203999,'Nikola Jokić','2021-22','2026-27'),"
+                "(1,'Nikola Vučević','2021-22','2026-27'),(2,'Old Jokic','2021-22','2022-23')")
+    names = [e["name"] for e in search_entities(con, "jokic")]
+    assert names == ["Nikola Jokić", "Old Jokic"]          # accents ignored, current first
+    assert search_entities(con, "nug")[0] == {"kind": "team", "id": "DEN",
+                                              "name": "Denver Nuggets", "detail": "DEN"}
+    assert {e["id"] for e in search_entities(con, "")} == {"DEN", "BOS"}

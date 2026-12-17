@@ -33,6 +33,16 @@ export type Answer = {
   usage: Record<string, number>;
 };
 
+export type Entity = { kind: "team" | "player"; id: string; name: string; detail: string };
+export type Mention = { kind: "team" | "player"; id: string; name: string };
+
+/** Teams and players matching q, for @-tagging. */
+export async function searchEntities(q: string, signal?: AbortSignal): Promise<Entity[]> {
+  const r = await fetch(`${API_URL}/api/entities?q=${encodeURIComponent(q)}`, { signal });
+  if (!r.ok) return [];
+  return r.json();
+}
+
 export type Meta = {
   current_season: string;
   coverage: { season: string; season_type: string; games: number; through: string }[];
@@ -67,13 +77,14 @@ export async function askStream(
   sessionId: string | null,
   h: Handlers,
   signal?: AbortSignal,
+  mentions: Mention[] = [],
 ): Promise<void> {
   let r: Response;
   try {
     r = await fetch(`${API_URL}/api/ask/stream`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ question, session_id: sessionId }),
+      body: JSON.stringify({ question, session_id: sessionId, mentions }),
       signal,
     });
   } catch {

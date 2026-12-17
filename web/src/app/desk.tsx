@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Answer, Meta, askStream, getMeta, resetSession } from "./api";
+import { Answer, Mention, Meta, askStream, getMeta, resetSession } from "./api";
+import Composer from "./composer";
 import AnswerChart from "./chart";
 import s from "./page.module.css";
 
@@ -9,6 +10,7 @@ type Step = { label: string; at: number };
 type Turn = {
   id: number;
   question: string;
+  mentions: Mention[];
   startedAt: number;
   steps: Step[];
   status: "pending" | "done" | "error";
@@ -95,6 +97,27 @@ function fmt(v: unknown): string {
 }
 
 const GAME_ID_RE = /^\d{10}$/;
+
+/** The question with its @tags highlighted. */
+function Tagged({ text, mentions }: { text: string; mentions: Mention[] }) {
+  if (!mentions.length) return <>{text}</>;
+  const names = mentions.map((m) => `@${m.name}`).sort((a, b) => b.length - a.length);
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = text.split(new RegExp(`(${names.map(esc).join("|")})`));
+  return (
+    <>
+      {parts.map((p, i) =>
+        names.includes(p) ? (
+          <span key={i} className={s.tag}>
+            {p}
+          </span>
+        ) : (
+          <Fragment key={i}>{p}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
 
 function Sources({ a }: { a: Answer }) {
   const src = a.sources;
@@ -226,7 +249,9 @@ function TurnView({ turn, now, teams }: { turn: Turn; now: number; teams: Team[]
   const lead = a ? leadTeams(a.answer, teams) : new Set<string>();
   return (
     <article className={s.turn}>
-      <h2 className={s.question}>{turn.question}</h2>
+      <h2 className={s.question}>
+        <Tagged text={turn.question} mentions={turn.mentions} />
+      </h2>
 
       {turn.status === "pending" && <PlayByPlay turn={turn} now={now} />}
 
@@ -331,13 +356,13 @@ export default function Desk() {
     setTurns((ts) => ts.map((t) => (t.id === id ? f(t) : t)));
   }
 
-  async function ask(q: string) {
+  async function ask(q: string, mentions: Mention[] = []) {
     const question = q.trim();
     if (!question || busy) return;
     const id = nextId.current++;
     const startedAt = stamp();
     setNow(startedAt);
-    setTurns((ts) => [...ts, { id, question, startedAt, steps: [], status: "pending" }]);
+    setTurns((ts) => [...ts, { id, question, mentions, startedAt, steps: [], status: "pending" }]);
     setDraft("");
     const ctl = new AbortController();
     abort.current = ctl;
@@ -352,6 +377,7 @@ export default function Desk() {
           patch(id, (t) => ({ ...t, status: "error", error: message, finishedAt: stamp() })),
       },
       ctl.signal,
+      mentions,
     ).catch((e: Error) => {
       if (e.name !== "AbortError") patch(id, (t) => ({ ...t, status: "error", error: e.message }));
     });
@@ -373,36 +399,17 @@ export default function Desk() {
   );
 
   const composer = (
-    <form
-      className={`${s.composer} ${turns.length === 0 ? s.composerTop : ""}`}
-      onSubmit={(e) => {
-        e.preventDefault();
-        ask(draft);
-      }}
-    >
-      <label htmlFor="q" className={s.srOnly}>
-        Question
-      </label>
-      <textarea
-        id="q"
-        ref={input}
-        rows={1}
-        value={draft}
-        maxLength={1000}
-        autoFocus
-        placeholder={turns.length ? "Ask a follow-up…" : "Which team turns the ball over least?"}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            ask(draft);
-          }
-        }}
-      />
-      <button type="submit" disabled={busy || !draft.trim()}>
-        {busy ? "Working" : "Ask"}
-      </button>
-    </form>
+    <Composer
+      value={draft}
+      onChange={setDraft}
+      onSubmit={(text, mentions) => ask(text, mentions)}
+      busy={busy}
+      top={turns.length === 0}
+      inputRef={input}
+      placeholder={
+        turns.length ? "Ask a follow-up… (@ to tag a team or player)" : "Ask anything. Type @ to tag a team or player"
+      }
+    />
   );
 
   return (
