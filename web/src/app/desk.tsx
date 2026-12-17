@@ -24,20 +24,22 @@ type Turn = {
 };
 
 // Example questions. Tagged ones carry the exact ids a pick from the @ / # list would.
+const BOS: Mention = { kind: "team", id: "BOS", name: "Boston Celtics" };
 const DEN: Mention = { kind: "team", id: "DEN", name: "Denver Nuggets" };
 const CHI: Mention = { kind: "team", id: "CHI", name: "Chicago Bulls" };
 const JOKIC: Mention = { kind: "player", id: "203999", name: "Nikola Jokić" };
-const TRAE: Mention = { kind: "player", id: "1629027", name: "Trae Young" };
+const CURRY: Mention = { kind: "player", id: "201939", name: "Stephen Curry" };
+const ALLEN: Mention = { kind: "player", id: "951", name: "Ray Allen" };
 const EXAMPLES: { text: string; mentions: Mention[] }[] = [
+  { text: "Compare the 2023-24 @Boston Celtics to the 2007-08 @Boston Celtics.", mentions: [BOS] },
+  { text: "Who are the top 5 MVP candidates?", mentions: [] },
   { text: "How much does the @Denver Nuggets' offensive rating drop when #Nikola Jokić sits this season?",
     mentions: [DEN, JOKIC] },
-  { text: "Which rebounder-to-shooter duos have made the most threes off offensive rebounds since 2024-25?",
-    mentions: [] },
   { text: "Which teams have come back from 15+ down in the first half to win most often this season?",
     mentions: [] },
-  { text: "Who is #Trae Young passing corner threes to this season?", mentions: [TRAE] },
+  { text: "Where did #Stephen Curry and #Ray Allen take their threes, and how well did each shoot from each spot?",
+    mentions: [CURRY, ALLEN] },
   { text: "How does the 1996-97 @Chicago Bulls' net rating rank among every team since?", mentions: [CHI] },
-  { text: "How has the corner three's share of all made threes moved since 1996-97?", mentions: [] },
 ];
 
 /** Wall-clock stamp for event handlers (kept out of render). */
