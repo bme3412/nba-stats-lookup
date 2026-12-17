@@ -162,3 +162,40 @@ def test_helpers():
     assert is_corner3({"area": "Left Corner 3"})
     assert not is_corner3({"area": "Above the Break 3", "xLegacy": 230, "yLegacy": 10})
     assert is_corner3({"xLegacy": -230, "yLegacy": 40})  # live feed: no `area`
+
+
+# ---------------------------------------------------------------- scoreboard
+
+def test_opener_scoreboard_hand_checked(opener):
+    # (offense, defense) score at the end of possessions 7-15, from the play-by-play above
+    want = [(3, 0), (3, 3), (3, 3), (3, 3), (5, 3), (5, 5), (7, 5), (6, 7), (7, 6)]
+    got = [(p["off_score_end"], p["def_score_end"]) for p in opener[6:15]]
+    assert got == want
+    assert (opener[0]["off_score_start"], opener[0]["def_score_start"]) == (0, 0)
+    # possession 8 (BOS) opens on ATL's 3: BOS 0, ATL 3
+    assert (opener[7]["off_score_start"], opener[7]["def_score_start"]) == (0, 3)
+
+
+@pytest.mark.parametrize("gid", ["0022400001", "0022400223"])
+def test_scoreboard_matches_feed_at_every_period_end(gid):
+    acts = load(gid)
+    poss = parse_game(acts, gid).possessions
+    for period in sorted({p["period"] for p in poss}):
+        last = [p for p in poss if p["period"] == period][-1]
+        feed = [a for a in acts if int(a["period"]) == period and a.get("scoreHome") not in (None, "")][-1]
+        board = {last["offense_team"]: last["off_score_end"], last["defense_team"]: last["def_score_end"]}
+        assert sorted(board.values()) == sorted([int(feed["scoreHome"]), int(feed["scoreAway"])]), period
+    # final score = each team's total possession points
+    last = poss[-1]
+    for team, end in ((last["offense_team"], last["off_score_end"]),
+                      (last["defense_team"], last["def_score_end"])):
+        assert end == sum(p["points"] for p in poss if p["offense_team"] == team)
+
+
+def test_scoreboard_never_goes_backwards(ot_game):
+    seen = {}
+    for p in ot_game:
+        for team, s0, s1 in ((p["offense_team"], p["off_score_start"], p["off_score_end"]),
+                             (p["defense_team"], p["def_score_start"], p["def_score_end"])):
+            assert s0 <= s1 and s0 >= seen.get(team, 0)
+            seen[team] = s1

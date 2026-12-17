@@ -68,6 +68,11 @@ CREATE OR REPLACE TABLE possessions (
     lineup_off          BIGINT[],          -- sorted player_ids on court
     lineup_def          BIGINT[],
     seconds             DOUBLE NOT NULL,
+    -- scoreboard (points so far in the game) when the possession opens / closes
+    off_score_start     INTEGER NOT NULL,
+    def_score_start     INTEGER NOT NULL,
+    off_score_end       INTEGER NOT NULL,
+    def_score_end       INTEGER NOT NULL,
     PRIMARY KEY (game_id, possession_num)
 );
 
@@ -75,11 +80,16 @@ CREATE OR REPLACE TABLE possessions (
 -- for the other. Every metric in metrics.yaml is an aggregate over this view, grouped by
 -- team (or league-wide), so offense, defense and net metrics share one GROUP BY.
 --   lineup     = this team's five on court; opp_lineup = the opponent's five.
+--   team_score_* / opp_score_* = the scoreboard from this team's point of view.
 CREATE OR REPLACE VIEW team_possessions AS
 SELECT 'offense' AS side, offense_team AS team, defense_team AS opponent,
-       lineup_off AS lineup, lineup_def AS opp_lineup, *
+       lineup_off AS lineup, lineup_def AS opp_lineup,
+       off_score_start AS team_score_start, def_score_start AS opp_score_start,
+       off_score_end AS team_score_end, def_score_end AS opp_score_end, *
 FROM possessions
 UNION ALL
 SELECT 'defense' AS side, defense_team AS team, offense_team AS opponent,
-       lineup_def AS lineup, lineup_off AS opp_lineup, *
+       lineup_def AS lineup, lineup_off AS opp_lineup,
+       def_score_start AS team_score_start, off_score_start AS opp_score_start,
+       def_score_end AS team_score_end, off_score_end AS opp_score_end, *
 FROM possessions;

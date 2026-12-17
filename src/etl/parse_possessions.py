@@ -42,6 +42,20 @@ including those after offensive rebounds. corner3m uses the feed's `area`
 falls back to legacy coordinates: |xLegacy| >= 220 and yLegacy <= 92 (agrees with `area`
 on 99.4% of 2024-25 three-point attempts).
 
+Scores: off_score_start/def_score_start and off_score_end/def_score_end are the scoreboard
+(offense's and defense's points so far in the game) when the possession opens and when it is
+closed. The parser keeps its own running score from every scoring action in feed order
+(made shots, made free throws, technical free throws included), so it never reads the
+feed's scoreHome/scoreAway (the live feed has out-of-order actions with stale scores). The
+scoreboard is real time: a technical free throw moves it when it is shot, even though its
+points are credited to a possession later, so off_score_end - off_score_start can differ
+from `points`. A free throw shot at the same clock as a made basket that ends the possession
+(an opponent's technical) is counted in that possession's end score, and the last possession
+of a period always ends on the period's final score, including free throws shot after it
+closed. Scores *inside* a possession are not stored:
+a free-throw trip that goes 19-6, 20-6, 21-6 shows only 19-6 at the start and 21-6 at the end.
+The game's final possession ends on the final score.
+
 Lineups are the five players on court for each team at the possession's first live
 action (so substitutions made in the dead ball before an inbound count). Period starters
 are inferred from who appears in the period before being subbed in, topped up from the
@@ -121,6 +135,10 @@ class Poss:
     lineup_off: list[int] | None = None
     lineup_def: list[int] | None = None
     end_reason: str = ""
+    off_score_start: int = 0
+    def_score_start: int = 0
+    off_score_end: int = 0
+    def_score_end: int = 0
 
 
 @dataclass
@@ -246,6 +264,7 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
     out: list[Poss] = []
     res = GameResult(possessions=[])
     carry: dict[str, list[tuple[int, int]]] = {t: [] for t in teams}  # tech FT (made, att)
+    score = {t: 0 for t in teams}  # running scoreboard, in feed order
 
     by_period: dict[int, list[dict]] = {}
     for a in actions:
@@ -267,7 +286,8 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
 
         def open_poss(team: str, reason: str, clock: float) -> Poss:
             p = Poss(offense=team, defense=other[team], period=period,
-                     start_reason=reason, start_clock=clock)
+                     start_reason=reason, start_clock=clock,
+                     off_score_start=score[team], def_score_start=score[other[team]])
             for made, att in carry[team]:
                 p.ftm += made
                 p.fta += att
@@ -279,6 +299,8 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
         def close(p: Poss, clock: float, why: str) -> None:
             p.end_clock = clock
             p.end_reason = why
+            p.off_score_end = score[p.offense]
+            p.def_score_end = score[p.defense]
 
         def snap_lineup(p: Poss) -> None:
             if p.lineup_off is None:
@@ -324,6 +346,7 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
                 k, n, tech, keep = ft_info(a)
                 made = a.get("shotResult") == "Made"
                 if tech:
+                    score[team] += made
                     if cur is not None and cur.offense == team:
                         cur.ftm += made
                         cur.fta += 1
@@ -345,6 +368,7 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
                 cur.fta += 1
                 cur.ftm += made
                 cur.points += made
+                score[team] += made
                 last_trip_ft = k == n
                 dead_ft_miss = (not made) and (not last_trip_ft or keep)
                 if last_trip_ft and made and not keep:
@@ -356,6 +380,7 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
                 p = ensure(team, clock)
                 snap_lineup(p)
                 made = a.get("shotResult") == "Made"
+                score[team] += (2 if at == "2pt" else 3) * made
                 if at == "2pt":
                     p.fg2a += 1
                     p.fg2m += made
@@ -438,6 +463,11 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
         resolve_pending()
         if cur is not None:
             close(cur, 0.0, "period_end")
+        # Free throws after the period's last possession closed (a technical after a
+        # turnover, say) still belong on the period's final score.
+        if out and out[-1].period == period:
+            out[-1].off_score_end = score[out[-1].offense]
+            out[-1].def_score_end = score[out[-1].defense]
         prev_end = {t: set(on[t]) for t in teams}
 
     # Technical FTs with no later possession for that team: attach to its last one.
@@ -470,5 +500,9 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
             "lineup_off": p.lineup_off or [],
             "lineup_def": p.lineup_def or [],
             "seconds": round(max(p.start_clock - p.end_clock, 0.0), 2),
+            "off_score_start": p.off_score_start,
+            "def_score_start": p.def_score_start,
+            "off_score_end": p.off_score_end,
+            "def_score_end": p.def_score_end,
         })
     return res

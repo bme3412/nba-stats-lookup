@@ -34,6 +34,8 @@ VIEW_COLUMNS = {
     "defense_team", "period", "start_reason", "end_reason", "had_off_rebound",
     "n_off_rebounds", "n_team_off_rebounds", "points", "fg2m", "fg2a", "fg3m", "fg3a",
     "corner3m", "ftm", "fta", "turnovers", "lineup_off", "lineup_def", "seconds",
+    "off_score_start", "def_score_start", "off_score_end", "def_score_end",
+    "team_score_start", "opp_score_start", "team_score_end", "opp_score_end",
 }
 
 

@@ -61,14 +61,24 @@ TABLE_NOTES = {
     "team_possessions": (
         "VIEW. One row per possession per team: side='offense' for the team with the ball, "
         "'defense' for the other. team/opponent are from that team's point of view; "
-        "lineup = that team's five on court, opp_lineup = the opponent's five. Use this for "
+        "lineup = that team's five on court, opp_lineup = the opponent's five. "
+        "team_score_start/opp_score_start and team_score_end/opp_score_end are the "
+        "scoreboard from this team's point of view. Use this for "
         "all metric macros (GROUP BY team, or no GROUP BY for league-wide)."),
     "possessions": (
         "One row per possession (offense_team has the ball). Counts include every shot in "
         "the possession, including after offensive rebounds. start_reason in made_fg, made_ft, "
         "def_rebound, turnover, period_start, other. period 5+ = overtime. lineup_off / "
         "lineup_def are sorted player_id lists; test with list_contains(lineup_off, id). "
-        "There is no per-player shot attribution: who took a shot is not stored."),
+        "There is no per-player shot attribution: who took a shot is not stored. "
+        "Scoreboard: off_score_start/def_score_start = offense/defense points so far in the "
+        "game when the possession opens, off_score_end/def_score_end when it closes. Use them "
+        "for score-state questions (leads, deficits, comebacks, score at the end of a period = "
+        "the end score of the period's last possession) instead of summing points; technical "
+        "free throws make the scoreboard and the points column disagree. Scores inside a "
+        "possession are not stored: during a free-throw trip or an and-one only the "
+        "before and after scores are known, so say so when a question asks about an exact "
+        "score that could have been passed mid-trip."),
     "games": "One row per game: home/away team, final score, date, pbp_source.",
     "team_box": (
         "Official team box score per game and team (pts, fgm, fga, fg3m, oreb, ast, stl, blk, "

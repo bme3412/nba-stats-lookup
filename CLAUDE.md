@@ -52,6 +52,14 @@ after offensive rebounds.
   team dribbling out the clock), belongs to no possession. Per-period `seconds` can sum to less
   than 720 (or 300 in overtime).
 - Lineups are taken at the possession's first live action.
+- Scoreboard: `off_score_start`/`def_score_start` and `off_score_end`/`def_score_end` (in
+  `team_possessions`: `team_score_*`/`opp_score_*`) are the game score when the possession opens
+  and closes. They are a running total of scoring actions in feed order (never the feed's
+  scoreHome/scoreAway, which go stale on out-of-order live actions), so technical FTs move the
+  scoreboard when shot even though their points go to a later possession. A period's last
+  possession ends on the period's final score. Scores inside a possession (mid free-throw
+  trip, and-one) are not stored. Checked: every period-end score matches the feed (28,253
+  periods); the final score matches `games` except the 2 `source` points games.
 
 Full rules: the docstring of `src/etl/parse_possessions.py`. Keep it and this section in agreement.
 
