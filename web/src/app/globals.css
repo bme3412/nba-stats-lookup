@@ -1,0 +1,64 @@
+:root {
+  --paper: #f5f1e8;
+  --paper-raised: #fbf9f4;
+  --ink: #1c1a16;
+  --ink-soft: #4a463e;
+  --muted: #7a7466;
+  --rule: #d8d0bf;
+  --rule-strong: #1c1a16;
+  --accent: #c2491b;
+  --accent-soft: #f3dccf;
+  --error: #a3261b;
+  --focus: #1f5fbf;
+
+  --font-display-stack: var(--font-display), "Arial Narrow", sans-serif;
+  --font-serif-stack: var(--font-serif), Georgia, serif;
+  --font-mono-stack: var(--font-mono), ui-monospace, Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  min-height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-serif-stack);
+  font-size: 17px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+textarea,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

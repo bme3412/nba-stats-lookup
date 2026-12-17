@@ -1,0 +1,384 @@
+"use client";
+
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Answer, Meta, askStream, getMeta, resetSession } from "./api";
+import s from "./page.module.css";
+
+type Step = { label: string; at: number };
+type Turn = {
+  id: number;
+  question: string;
+  startedAt: number;
+  steps: Step[];
+  status: "pending" | "done" | "error";
+  answer?: Answer;
+  error?: string;
+  finishedAt?: number;
+};
+
+const EXAMPLES = [
+  "Which team has the best offensive rating?",
+  "Rank the five best defenses by defensive rating.",
+  "How has the league's 3-point attempt rate changed since 2021-22?",
+  "Which team had the best net rating in the 2023-24 regular season?",
+  "Nuggets offensive rating with Jokic on the court in 2024-25",
+  "Which teams get the most second-chance points per game?",
+];
+
+/** Wall-clock stamp for event handlers (kept out of render). */
+const stamp = () => Date.now();
+
+function clock(ms: number): string {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+}
+
+function shortDate(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+/** Paragraphs and **bold**: the only markdown the agent's short replies use. */
+function Prose({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/\n{2,}/).map((para, i) => (
+        <p key={i}>
+          {para.split(/(\*\*[^*]+\*\*)/g).map((part, j) =>
+            part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+              <strong key={j}>{part.slice(2, -2)}</strong>
+            ) : (
+              <Fragment key={j}>{part}</Fragment>
+            ),
+          )}
+        </p>
+      ))}
+    </>
+  );
+}
+
+function fmt(v: unknown): string {
+  if (v === null || v === undefined) return "—";
+  if (typeof v === "number") {
+    if (Number.isInteger(v)) return Math.abs(v) >= 10000 ? v.toLocaleString("en-US") : String(v);
+    return String(v);
+  }
+  if (typeof v === "boolean") return v ? "yes" : "no";
+  return String(v);
+}
+
+function ResultTable({ a }: { a: Answer }) {
+  if (!a.columns.length) return null;
+  const numeric = a.columns.map((_, j) =>
+    a.rows.length > 0 && a.rows.every((r) => r[j] === null || typeof r[j] === "number"),
+  );
+  return (
+    <div className={s.tableWrap}>
+      <table className={s.table}>
+        <thead>
+          <tr>
+            {a.columns.map((c, j) => (
+              <th key={c + j} className={numeric[j] ? s.num : undefined} scope="col">
+                {c.replace(/_/g, " ")}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {a.rows.map((r, i) => (
+            <tr key={i}>
+              {r.map((v, j) => (
+                <td key={j} className={numeric[j] ? s.num : undefined}>
+                  {fmt(v)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className={s.tableFoot}>
+        {a.rows.length} row{a.rows.length === 1 ? "" : "s"}
+        {a.truncated ? " (truncated at the 200-row limit)" : ""}
+      </div>
+    </div>
+  );
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className={s.copy}
+      onClick={() => {
+        navigator.clipboard.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+    >
+      {done ? "Copied" : "Copy SQL"}
+    </button>
+  );
+}
+
+function PlayByPlay({ turn, now }: { turn: Turn; now: number }) {
+  const end = turn.finishedAt ?? now;
+  return (
+    <ol className={s.pbp} aria-live="polite">
+      {turn.steps.map((st, i) => (
+        <li key={i} className={i === turn.steps.length - 1 && turn.status === "pending" ? s.live : undefined}>
+          <span className={s.pbpClock}>{clock(st.at - turn.startedAt)}</span>
+          <span>{st.label}</span>
+        </li>
+      ))}
+      {turn.status === "pending" && (
+        <li className={s.pbpTotal}>
+          <span className={s.pbpClock}>{clock(end - turn.startedAt)}</span>
+          <span className={s.dots} aria-hidden="true" />
+        </li>
+      )}
+    </ol>
+  );
+}
+
+function TurnView({ turn, now, onAsk, busy }: { turn: Turn; now: number; onAsk: (q: string) => void; busy: boolean }) {
+  const a = turn.answer;
+  const failed = a ? a.all_queries.filter((q) => q.error) : [];
+  return (
+    <article className={s.turn}>
+      <h2 className={s.question}>{turn.question}</h2>
+
+      {turn.status === "pending" && <PlayByPlay turn={turn} now={now} />}
+
+      {turn.status === "error" && (
+        <div className={s.error} role="alert">
+          {turn.error}
+        </div>
+      )}
+
+      {a && (
+        <>
+          <div className={s.answer}>
+            <Prose text={a.answer} />
+          </div>
+
+          {a.notes.length > 0 && (
+            <ul className={s.notes}>
+              {a.notes.map((n, i) => (
+                <li key={i}>{n}</li>
+              ))}
+            </ul>
+          )}
+
+          <ResultTable a={a} />
+
+          {a.metrics.length > 0 && (
+            <dl className={s.defs}>
+              {a.metrics.map((m) => (
+                <div key={m.name} className={s.def}>
+                  <dt>{m.label}</dt>
+                  <dd>
+                    {m.definition}
+                    {m.caveat && <span className={s.caveat}> Caveat: {m.caveat}</span>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          {a.sql && (
+            <details className={s.sql}>
+              <summary>
+                SQL
+                <span className={s.sqlMeta}>
+                  {a.all_queries.length} quer{a.all_queries.length === 1 ? "y" : "ies"}
+                  {failed.length ? `, ${failed.length} rejected` : ""}
+                  {" · "}
+                  {clock((turn.finishedAt ?? turn.startedAt) - turn.startedAt)}
+                </span>
+              </summary>
+              <CopyButton text={a.sql} />
+              <pre>{a.sql}</pre>
+            </details>
+          )}
+
+          {a.follow_ups.length > 0 && (
+            <div className={s.follow}>
+              <span className={s.followLabel}>Next</span>
+              {a.follow_ups.map((q) => (
+                <button key={q} type="button" disabled={busy} onClick={() => onAsk(q)}>
+                  {q}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
+export default function Desk() {
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [metaError, setMetaError] = useState<string | null>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [draft, setDraft] = useState("");
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [now, setNow] = useState(0); // set when a question starts
+  const nextId = useRef(1);
+  const abort = useRef<AbortController | null>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+
+  const busy = turns.some((t) => t.status === "pending");
+
+  useEffect(() => {
+    getMeta().then(setMeta, (e: Error) => setMetaError(e.message));
+  }, []);
+
+  useEffect(() => {
+    if (!busy) return;
+    const iv = setInterval(() => setNow(stamp()), 250);
+    return () => clearInterval(iv);
+  }, [busy]);
+
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [turns.length]);
+
+  function patch(id: number, f: (t: Turn) => Turn) {
+    setTurns((ts) => ts.map((t) => (t.id === id ? f(t) : t)));
+  }
+
+  async function ask(q: string) {
+    const question = q.trim();
+    if (!question || busy) return;
+    const id = nextId.current++;
+    const startedAt = stamp();
+    setNow(startedAt);
+    setTurns((ts) => [...ts, { id, question, startedAt, steps: [], status: "pending" }]);
+    setDraft("");
+    const ctl = new AbortController();
+    abort.current = ctl;
+    await askStream(
+      question,
+      sessionId,
+      {
+        onSession: setSessionId,
+        onStep: (label) => patch(id, (t) => ({ ...t, steps: [...t.steps, { label, at: stamp() }] })),
+        onAnswer: (a) => patch(id, (t) => ({ ...t, status: "done", answer: a, finishedAt: stamp() })),
+        onError: (message) =>
+          patch(id, (t) => ({ ...t, status: "error", error: message, finishedAt: stamp() })),
+      },
+      ctl.signal,
+    ).catch((e: Error) => {
+      if (e.name !== "AbortError") patch(id, (t) => ({ ...t, status: "error", error: e.message }));
+    });
+    input.current?.focus();
+  }
+
+  function newConversation() {
+    abort.current?.abort();
+    if (sessionId) resetSession(sessionId);
+    setSessionId(null);
+    setTurns([]);
+    setDraft("");
+    input.current?.focus();
+  }
+
+  const regular = meta?.coverage.filter((c) => c.season_type === "Regular Season") ?? [];
+  const current = meta?.coverage.find(
+    (c) => c.season === meta.current_season && c.season_type === "Regular Season",
+  );
+
+  return (
+    <div className={s.shell}>
+      <header className={s.masthead}>
+        <div className={s.brand}>
+          <span className={s.mark} aria-hidden="true" />
+          <h1>NBA stats desk</h1>
+        </div>
+        <div className={s.dateline}>
+          {meta ? (
+            <>
+              <span>
+                Current season <strong>{meta.current_season}</strong>
+              </span>
+              {current && <span>{current.games} games through {shortDate(current.through)}</span>}
+              {regular.length > 0 && (
+                <span>
+                  {regular[0].season} to {regular[regular.length - 1].season}, regular season and playoffs
+                </span>
+              )}
+            </>
+          ) : metaError ? (
+            <span className={s.offline}>API offline. Start it with make api</span>
+          ) : (
+            <span>Loading coverage…</span>
+          )}
+        </div>
+        {turns.length > 0 && (
+          <button type="button" className={s.newBtn} onClick={newConversation}>
+            New conversation
+          </button>
+        )}
+      </header>
+
+      <main className={s.main}>
+        {turns.length === 0 ? (
+          <section className={s.empty}>
+            <p className={s.kicker}>Possession-level play-by-play, 2021-22 to today</p>
+            <h2 className={s.hero}>Ask a question about NBA teams.</h2>
+            <p className={s.lede}>
+              Claude writes SQL against the warehouse and shows you the table, the query and the
+              definition of every metric it used. With no season named, it answers for{" "}
+              {meta?.current_season ?? "the current season"}, regular season.
+            </p>
+            <div className={s.examples}>
+              {EXAMPLES.map((q) => (
+                <button key={q} type="button" onClick={() => ask(q)}>
+                  {q}
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : (
+          turns.map((t) => <TurnView key={t.id} turn={t} now={now} onAsk={ask} busy={busy} />)
+        )}
+        <div ref={bottom} />
+      </main>
+
+      <form
+        className={s.composer}
+        onSubmit={(e) => {
+          e.preventDefault();
+          ask(draft);
+        }}
+      >
+        <label htmlFor="q" className={s.srOnly}>
+          Question
+        </label>
+        <textarea
+          id="q"
+          ref={input}
+          rows={1}
+          value={draft}
+          maxLength={1000}
+          autoFocus
+          placeholder={turns.length ? "Ask a follow-up…" : "Which team turns the ball over least?"}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              ask(draft);
+            }
+          }}
+        />
+        <button type="submit" disabled={busy || !draft.trim()}>
+          {busy ? "Working" : "Ask"}
+        </button>
+      </form>
+    </div>
+  );
+}

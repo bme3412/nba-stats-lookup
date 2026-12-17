@@ -57,6 +57,9 @@ def render(ans: Answer, show_all: bool = False) -> str:
     for q in qs:
         out.append(f"{BOLD}SQL{RESET}" + (f" (error: {q.error})" if q.error else ""))
         out.append(DIM + (q.sql or q.sql_submitted) + RESET)
+    if ans.follow_ups:
+        out.append(f"{BOLD}Follow-ups{RESET}")
+        out += [f"  - {q}" for q in ans.follow_ups]
     u = ans.usage
     out.append(f"{DIM}{len(ans.queries)} queries; tokens in {u.get('input_tokens', 0)} "
                f"(+{u.get('cache_read_input_tokens', 0)} cached), out "

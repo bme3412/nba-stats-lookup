@@ -124,6 +124,17 @@ the feed is provably wrong.
 - Answer = text + rows of the LAST successful run_sql + its SQL + metric definitions
   (`Answer.to_dict()` is the JSON contract for the Phase 5 API).
 
+## API and UI (Phase 5)
+- `src/api/server.py` (FastAPI, 127.0.0.1:8000 only, no auth): `GET /api/meta`, `POST /api/ask`,
+  `POST /api/ask/stream` (SSE: `session`, `step`, `answer`, `error`), `POST /api/session/reset`.
+  One `Agent` per session id (in memory, 6 h TTL, max 50), so follow-ups keep context.
+- `Agent.ask(q, on_event=...)` emits progress labels; the reply's last line
+  `Follow-ups: a | b | c` is split into `Answer.follow_ups`.
+- `web/` (Next.js 16, App Router): one client page (`src/app/desk.tsx`) that calls the API directly
+  (`NEXT_PUBLIC_API_URL`, default http://127.0.0.1:8000; CORS allows localhost:3000). It shows the
+  answer, the result table, metric definitions and caveats, the SQL, and follow-up buttons.
+  This Next.js version differs from older ones: read `web/node_modules/next/dist/docs/` first.
+
 ## Layout
 - `src/etl/`: `download.py` (nba_data bulk), `nba_api_client.py` (cached/paced nba_api),
   `parse_possessions.py` (the possession state machine), `load.py` (Parquet + warehouse +
@@ -141,5 +152,6 @@ the feed is provably wrong.
 ## Commands
 - `make etl`: download (if missing) and build all seasons
 - `make nightly`: pull new current-season games and rebuild 2026-27
+- `make api` + `make web`: run the backend and the UI (http://localhost:3000)
 - `make ask Q="..."` (or `make ask` for interactive; follow-ups keep context)
 - `uv run pytest`

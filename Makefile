@@ -1,4 +1,4 @@
-.PHONY: etl download build nightly test validate metrics ask
+.PHONY: etl download build nightly test validate metrics ask api web
 
 etl: download build
 
@@ -23,3 +23,11 @@ metrics:
 # make ask Q="Which team has the best net rating?"   (no Q = interactive)
 ask:
 	uv run python -m src.agent.cli $(if $(Q),"$(Q)",-i)
+
+# Backend for the UI on 127.0.0.1:8000 (personal use: localhost only, no auth)
+api:
+	uv run uvicorn src.api.server:app --host 127.0.0.1 --port 8000
+
+# Next.js UI on localhost:3000 (run `make api` too)
+web:
+	cd web && npm run dev

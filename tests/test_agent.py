@@ -169,3 +169,19 @@ def test_refusal_is_reported(db):
     agent = Agent(client=FakeClient([message("refusal")]), db_path=db)
     ans = agent.ask("...")
     assert "declined" in ans.text and ans.final is None
+
+
+def test_follow_ups_are_split_from_the_reply(db):
+    from src.agent.agent import split_follow_ups
+    text, fu = split_follow_ups("BOS led.\n\nFollow-ups: And on defense? | Last season? | Lineups?")
+    assert text == "BOS led." and fu == ["And on defense?", "Last season?", "Lineups?"]
+    assert split_follow_ups("No marker here.") == ("No marker here.", [])
+    events = []
+    agent = Agent(client=FakeClient([
+        message("tool_use", block("tool_use", id="t1", name="run_sql",
+                                  input={"sql": "SELECT count(*) AS n FROM games"})),
+        message("end_turn", block("text", text="One game.\n**Follow-ups:** More? | Less?")),
+    ]), db_path=db)
+    ans = agent.ask("q", on_event=events.append)
+    assert ans.text == "One game." and ans.follow_ups == ["More?", "Less?"]
+    assert events == ["Thinking", "Running query 1", "Query 1 returned 1 row"]

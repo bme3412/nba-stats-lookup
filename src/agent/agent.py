@@ -10,6 +10,8 @@ Follow-ups reuse the same Agent: a.ask("and on defense?") continues the conversa
 from __future__ import annotations
 
 import json
+import re
+from typing import Callable
 from dataclasses import dataclass, field
 
 import anthropic
@@ -50,7 +52,9 @@ the SQL and the definitions of the metrics used. Make that last query clean: rea
 names, rounded values (round(x, 1) for ratings and percentages), no unneeded columns.
 
 Reply format: 1-4 sentences. Lead with the direct answer, then assumptions and caveats. Do not \
-repeat the whole table."""
+repeat the whole table. Then, as the very last line, write "Follow-ups:" and three short \
+follow-up questions this data can answer, separated by " | ", for example:
+Follow-ups: How does that compare with last season? | Which lineups drive it? | What about on defense?"""
 
 
 @dataclass
@@ -60,6 +64,7 @@ class Answer:
     queries: list[QueryRecord] = field(default_factory=list)
     metrics: list[Metric] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    follow_ups: list[str] = field(default_factory=list)
     stop_reason: str = ""
     usage: dict = field(default_factory=dict)
 
@@ -80,10 +85,25 @@ class Answer:
             "metrics": [{"name": m.name, "label": m.label, "definition": m.definition,
                          "caveat": m.caveat} for m in self.metrics],
             "notes": self.notes,
+            "follow_ups": self.follow_ups,
             "all_queries": [{"sql": q.sql or q.sql_submitted, "error": q.error,
                              "rows": len(q.rows)} for q in self.queries],
             "usage": self.usage,
         }
+
+
+FOLLOW_RE = re.compile(r"^\s*\**follow[- ]ups?:?\**:?\s*(.*)$", re.I | re.M)
+
+
+def split_follow_ups(text: str) -> tuple[str, list[str]]:
+    """Strip the trailing 'Follow-ups: a | b | c' line from the reply."""
+    m = None
+    for m in FOLLOW_RE.finditer(text):
+        pass
+    if m is None:
+        return text.strip(), []
+    qs = [q.strip(" -*") for q in m.group(1).split("|")]
+    return (text[:m.start()] + text[m.end():]).strip(), [q for q in qs if q][:3]
 
 
 def _plain(v):
@@ -106,18 +126,29 @@ class Agent:
     def reset(self) -> None:
         self.messages = []
 
-    def _call_tool(self, name: str, args: dict, queries: list[QueryRecord]) -> tuple[str, bool]:
+    def _call_tool(self, name: str, args: dict, queries: list[QueryRecord],
+                   emit: Callable[[str], None]) -> tuple[str, bool]:
         if name == "get_schema":
+            emit("Reading the schema")
             return json.dumps(get_schema(self.con)), False
         if name == "list_metrics":
+            emit("Checking metric definitions")
             return json.dumps(list_metrics(self.metrics)), False
         if name == "run_sql":
+            n = len(queries) + 1
+            emit(f"Running query {n}")
             text, rec, is_err = run_sql(self.con, self.metrics, args.get("sql", ""))
             queries.append(rec)
+            if rec.error:
+                emit(f"Query {n} was rejected, revising")
+            else:
+                emit(f"Query {n} returned {len(rec.rows)} row{'s' if len(rec.rows) != 1 else ''}")
             return text, is_err
         return f"unknown tool {name!r}", True
 
-    def ask(self, question: str) -> Answer:
+    def ask(self, question: str, on_event: Callable[[str], None] | None = None) -> Answer:
+        emit = on_event or (lambda _msg: None)
+        emit("Thinking")
         start = len(self.messages)
         self.messages.append({"role": "user", "content": question})
         queries: list[QueryRecord] = []
@@ -158,7 +189,7 @@ class Agent:
                 break
             results = []
             for tu in tool_uses:
-                content, is_err = self._call_tool(tu.name, tu.input or {}, queries)
+                content, is_err = self._call_tool(tu.name, tu.input or {}, queries, emit)
                 results.append({"type": "tool_result", "tool_use_id": tu.id,
                                 "content": content, "is_error": is_err})
             self.messages.append({"role": "user", "content": results})
@@ -167,8 +198,9 @@ class Agent:
             # Close the dangling tool round so the conversation stays valid.
             self.messages.append({"role": "assistant", "content": text})
 
+        text, follow_ups = split_follow_ups(text)
         ans = Answer(question=question, text=text, queries=queries, stop_reason=stop,
-                     usage=usage)
+                     usage=usage, follow_ups=follow_ups)
         used: list[str] = []
         if ans.final:
             used = ans.final.metrics_used
