@@ -20,12 +20,12 @@ type Turn = {
 };
 
 const EXAMPLES = [
-  "Which team has the best offensive rating?",
-  "Rank the five best defenses by defensive rating.",
-  "How has the league's 3-point attempt rate changed since 2021-22?",
-  "Which team had the best net rating in the 2023-24 regular season?",
-  "Nuggets offensive rating with Jokic on the court in 2024-25",
-  "Which teams get the most second-chance points per game?",
+  "How much does Denver's offensive rating drop when Nikola Jokić sits this season?",
+  "Which rebounder-to-shooter duos have made the most threes off offensive rebounds since 2024-25?",
+  "Which teams have come back from 15+ down in the first half to win most often this season?",
+  "Who assists the most corner threes this season, and who is shooting them?",
+  "Which teams score most efficiently right after forcing a turnover, and how has that changed from last season?",
+  "How has the corner three's share of all made threes moved since 2021-22?",
 ];
 
 /** Wall-clock stamp for event handlers (kept out of render). */
@@ -419,7 +419,7 @@ export default function Desk() {
       <header className={s.masthead}>
         <div className={s.brand}>
           <span className={s.mark} aria-hidden="true" />
-          <h1>NBA stats desk</h1>
+          <h1>Beyond the Box</h1>
         </div>
         <div className={s.dateline}>
           {meta ? (

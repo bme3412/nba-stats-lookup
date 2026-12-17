@@ -95,12 +95,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.callout {
-  font-weight: 400;
-  font-size: 12px;
-  fill: var(--ink-soft);
-}
-
 .gapBand {
   fill: var(--accent-soft);
 }
@@ -114,8 +108,7 @@
 
 /* labels sit on a halo of the surface so gridlines pass behind them */
 .value,
-.valueStrong,
-.callout {
+.valueStrong {
   paint-order: stroke;
   stroke: var(--paper);
   stroke-width: 4px;

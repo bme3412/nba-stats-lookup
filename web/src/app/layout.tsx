@@ -20,7 +20,7 @@ const mono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "NBA stats desk",
+  title: "Beyond the Box",
   description: "Ask NBA questions in plain English, answered with SQL over possession data.",
 };
 

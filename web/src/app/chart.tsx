@@ -203,12 +203,11 @@ function Bars({ spec, width, isFocus }: { spec: BarSpec; width: number; isFocus:
   if (focus.size === 0 || focus.size > 3) focus = new Set(ranked ? [0] : []);
   const emphasis = focus.size > 0;
 
-  // Call out the margin when the leader stands clear of the pack.
+  // Show the margin (a band from #2 to #1) when the leader stands clear of the pack.
   const gaps = v.slice(1).map((x, i) => Math.abs(x - v[i]));
   const standout =
     ranked && focus.size === 1 && focus.has(0) && n >= 4 && gaps[0] > 0 &&
     gaps[0] >= 2 * median(gaps.slice(1));
-  const callout = standout ? `${fmtNum(Number(gaps[0].toFixed(2)))} clear of ${spec.labels[1]}` : "";
 
   const rankW = ranked ? 26 : 0;
   const labelW = rankW + Math.min(150, Math.max(...spec.labels.map((l) => l.length)) * 7.6 + 14);
@@ -216,7 +215,7 @@ function Bars({ spec, width, isFocus }: { spec: BarSpec; width: number; isFocus:
   if (dot) [d0, d1] = niceDomain(lo, hi);
   else [d0, d1] = [Math.min(0, lo), Math.max(0, hi)];
   const padL = diverging && labelled ? 46 : 0;
-  const padR = (labelled ? 56 : 14) + (callout ? callout.length * 7.2 + 10 : 0);
+  const padR = labelled ? 56 : 14;
   const plotX = labelW + padL;
   const plotW = Math.max(60, width - plotX - padR);
   const xs = (x: number) => plotX + ((x - d0) / (d1 - d0 || 1)) * plotW;
@@ -245,7 +244,7 @@ function Bars({ spec, width, isFocus }: { spec: BarSpec; width: number; isFocus:
       <svg width={width} height={height} role="img"
         aria-label={`${pretty(spec.metric)} by ${pretty(spec.labelName)}: ${spec.labels
           .map((l, i) => `${l} ${fmtNum(v[i])}`)
-          .join(", ")}${callout ? `. ${spec.labels[0]} is ${callout}` : ""}`}>
+          .join(", ")}`}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={xs(t)} x2={xs(t)} y1={0} y2={n * ROW_H} className={s.grid} />
@@ -290,7 +289,6 @@ function Bars({ spec, width, isFocus }: { spec: BarSpec; width: number; isFocus:
                 <text x={tipX} y={cy} className={on && emphasis ? s.valueStrong : s.value}
                   dominantBaseline="central" textAnchor={!dot && x < 0 ? "end" : "start"}>
                   {fmtNum(x)}
-                  {i === 0 && callout && <tspan className={s.callout} dx={10} dominantBaseline="central">{callout}</tspan>}
                 </text>
               )}
             </g>
