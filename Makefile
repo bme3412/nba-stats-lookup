@@ -1,4 +1,4 @@
-.PHONY: etl download build nightly test validate metrics ask api web
+.PHONY: etl download build nightly test validate metrics ask api web evals
 
 etl: download build
 
@@ -31,3 +31,7 @@ api:
 # Next.js UI on localhost:3000 (run `make api` too)
 web:
 	cd web && npm run dev
+
+# Run the agent eval set (one agent run per case: costs API calls). ONLY="id id" for a subset.
+evals:
+	uv run python -m evals.run $(if $(ONLY),--only $(ONLY),)

@@ -144,6 +144,14 @@ the feed is provably wrong.
   `/box-score` when the answer query reads only box-score tables, `/play-by-play` when it reads
   possessions/team_possessions (those numbers are not on a box score).
 
+## Evals (Phase 4)
+- `evals/cases.yaml` (33 cases; readable copy `evals/cases.md`), `evals/grade.py` (compares the
+  agent's final table / text to the re-run reference query), `evals/run.py` (`make evals`,
+  `ONLY="id id"` for a subset; one agent run per case, costs API calls). Results go to
+  `evals/results/<timestamp>.json`.
+- Baseline 2026-12-17: 33/33 (median 8.5 s per question, 0 rejected queries). Most cases are
+  synthetic; add real questions, especially ones the agent got wrong.
+
 ## API and UI (Phase 5)
 - `src/api/server.py` (FastAPI, 127.0.0.1:8000 only, no auth): `GET /api/meta`, `POST /api/ask`,
   `POST /api/ask/stream` (SSE: `session`, `step`, `answer`, `error`), `POST /api/session/reset`.
