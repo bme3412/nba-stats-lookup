@@ -1,0 +1,114 @@
+# NBA stats query engine
+
+Personal tool: ask NBA questions in plain English, Claude answers with SQL against a local
+possession-level DuckDB warehouse. Personal use only: no auth, no public hosting.
+
+Work phase by phase. Stop for the user's review at the end of each phase.
+
+## Stack
+- Python 3.11+, managed with `uv`. DuckDB + Parquet for storage.
+- sqlglot for SQL validation, the Anthropic SDK for the agent.
+- Later phases: FastAPI, then a Next.js UI.
+
+## Scope
+- Seasons: 2021-22 through 2025-26, plus 2026-27 (current season).
+- Season types: Regular Season and Playoffs only. Play-in games (game_id prefix `005`) and the
+  NBA Cup championship game (it does not count toward regular-season stats) are excluded.
+
+## Conventions
+- **Season format:** always the string `'2025-26'` (start year, hyphen, 2-digit end year).
+  Never a bare `2025`. Sources that key seasons by start year (nba_data: `2025` = 2025-26)
+  are converted at load time.
+- **season_type:** `'Regular Season'` or `'Playoffs'`.
+- **Team abbreviations:** NBA official tricodes, uppercase:
+  ATL BOS BKN CHA CHI CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL MIN NOP NYK OKC ORL
+  PHI PHX POR SAC SAS TOR UTA WAS. Always `BKN` (not BRK), `PHX` (not PHO), `CHA` (not CHO),
+  `GSW`, `NOP`, `NYK`, `SAS`, `UTA`, `WAS`. Map any other spelling at load time.
+- **game_id:** 10-character string with leading zeros (`'0022400001'`), never an int.
+- **Current season:** 2026-27. Queries default to it, and answers say so.
+
+## Possession definition
+A possession is a continuous stretch in which one team has the ball. It ends on:
+- a made field goal (unless an and-one free throw follows: it then ends after that FT),
+- the last free throw of a trip when made, or the ball changes hands after a missed one,
+- a defensive rebound (player or team),
+- a turnover,
+- the end of the period.
+
+An offensive rebound does **not** start a new possession. `had_off_rebound` and
+`n_off_rebounds` record it, and every shot in the possession counts, including shots taken
+after offensive rebounds.
+
+`start_reason` is one of `'made_fg'`, `'made_ft'`, `'def_rebound'`, `'turnover'`,
+`'period_start'`, `'other'` ('other' = held-ball jump balls, loose-ball fouls, feed resyncs).
+
+- Technical FTs never create or end a possession: points go to the shooting team's current
+  possession if it has the ball, else its next one.
+- Flagrant, clear-path, transition-take and away-from-play FTs: the fouled team keeps the ball.
+- Dead-ball team rebounds between free throws are ignored.
+- `n_off_rebounds` counts player + team OREBs; `n_team_off_rebounds` is the team part.
+  Box-score OREB = `n_off_rebounds - n_team_off_rebounds`.
+- Time after a period's last logged event, when no further possession is logged (for example a
+  team dribbling out the clock), belongs to no possession. Per-period `seconds` can sum to less
+  than 720 (or 300 in overtime).
+- Lineups are taken at the possession's first live action.
+
+Full rules: the docstring of `src/etl/parse_possessions.py`. Keep it and this section in agreement.
+
+## Data sources
+- **Past seasons (2021-22 to 2025-26):** bulk files from github.com/shufinskiy/nba_data,
+  downloaded once to `data/raw/<source>/<season>/`.
+  - `cdnnba` (cdn.nba.com play-by-play) is the primary source: the same format as the
+    current-season feed, so one parser covers every season.
+  - Any game in the official game log that is missing from the bulk files (2025-26 playoffs:
+    the bulk file stops partway through the second round) is fetched from the live cdn feed
+    via nba_api and cached to `data/raw/nba_api/<season>/pbp/`. `games.pbp_source` records
+    which source each game came from.
+  - The 2026-27 live feed has no `area` field. `corner3m` then uses coordinates: |xLegacy| >= 220
+    and yLegacy <= 92.
+  - `pbpstats` (2021-22 to 2024-25 only) is a cross-check for possession counts.
+  - `shotdetail` is a fallback for shot location (corner threes).
+- **Current season (2026-27):** nba_api, pulled nightly. Cache every raw response to
+  `data/raw/nba_api/<season>/`, sleep between requests, retry with backoff.
+- **Validation truth:** official team box scores (nba_api) in the `team_box` table.
+- **Raw file format:** nba_data files are kept as the published `.tar.xz` (read with
+  `download.open_csv`); nba_api responses are cached as `.json.gz`. Never extract them in place.
+
+## Validation policy (accepted 2026-12-17)
+Possession-table team totals (points, FGM, 3PM, OREB) are checked against `team_box` per game.
+The bar is **zero `parser` mismatches**. Mismatches tagged `source` (the raw feed itself
+disagrees with the box) or `feed_label` (the feed tags a rebound "offensive" for the defending
+team and the box inherits the tag) are accepted and not overridden. Nearly all of them are ±1
+OREB: stat corrections to stats.nba.com that never reached the cdn feed. The cdn box score
+agrees with the feed, which confirms this. Phase 1 baseline exact-match rates: 2021-22 95.8%,
+2022-23 98.9%, 2023-24 99.0%, 2024-25 99.6%, 2025-26 99.5%. Points, FGM and 3PM are exact in all
+but 2 games. Any new `parser` mismatch is a bug: fix the parser, or add an override only when
+the feed is provably wrong.
+
+## Data rules
+- **Never hand-edit raw data.** Files under `data/raw/` are immutable once downloaded.
+  Fix bad play-by-play with a file in `overrides/` (keyed by game_id and event number, with
+  a note explaining why). The parser applies overrides at parse time.
+- **Metrics come only from `metrics.yaml`** (Phase 2 onward). The agent, API and UI never
+  invent metric formulas inline. A new metric is added to `metrics.yaml` first, with
+  `sql`, `definition`, `normalize_by` and `caveat`.
+- The agent's database connection is read-only. Only SELECT, only allowlisted tables.
+
+## Layout
+- `src/etl/`: `download.py` (nba_data bulk), `nba_api_client.py` (cached/paced nba_api),
+  `parse_possessions.py` (the possession state machine), `load.py` (Parquet + warehouse +
+  validation), `nightly.py`
+- `overrides/<game_id>.yaml`: `note:` plus `actions:` ops (`delete`, `set`, `insert_after`) keyed
+  by feed `actionNumber`; applied in `load.apply_overrides`
+- `src/db/schema.sql`: warehouse DDL
+- `data/raw/`, `data/parquet/`, `data/warehouse.duckdb`: data (git-ignored)
+- `overrides/`: manual play-by-play fixes
+- `reports/`: `validation_<season>.csv` (mismatched games only, with a `cause` column:
+  `source` = the raw feed itself disagrees with the box, `parser` = our bug, `no_pbp`),
+  `validation_summary.csv`, `build_stats.json`
+- `tests/`: pytest, including hand-checked games
+
+## Commands
+- `make etl`: download (if missing) and build all seasons
+- `make nightly`: pull new current-season games and rebuild 2026-27
+- `uv run pytest`

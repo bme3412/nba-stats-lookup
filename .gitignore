@@ -1,0 +1,5 @@
+data/
+.venv/
+__pycache__/
+.pytest_cache/
+reports/etl_log.txt

@@ -1,0 +1,374 @@
+"""Build Parquet + data/warehouse.duckdb from raw files, then validate.
+
+Per season:
+  1. Game list + official team box scores from nba_api LeagueGameLog (cached).
+  2. Play-by-play from the nba_data cdnnba bulk CSVs; any game in the game log that is
+     missing from the bulk files is fetched from the live cdn feed via nba_api (cached).
+  3. Apply overrides/<game_id>.yaml, parse possessions, write data/parquet/.
+Then rebuild the DuckDB tables from Parquet and write reports/validation_<season>.csv.
+
+Usage: uv run python -m src.etl.load [--seasons 2024-25 ...]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import duckdb
+import pandas as pd
+import yaml
+
+from . import nba_api_client as api
+from .download import PAST_SEASONS, ROOT, open_csv
+from .parse_possessions import norm_team, parse_game
+
+CURRENT_SEASON = "2026-27"
+ALL_SEASONS = PAST_SEASONS + [CURRENT_SEASON]
+SEASON_TYPES = ["Regular Season", "Playoffs"]
+PARQUET = ROOT / "data" / "parquet"
+DB_PATH = ROOT / "data" / "warehouse.duckdb"
+OVERRIDES = ROOT / "overrides"
+REPORTS = ROOT / "reports"
+
+
+# ---------------------------------------------------------------- inputs
+
+def season_type_of(game_id: str) -> str | None:
+    return {"002": "Regular Season", "004": "Playoffs"}.get(game_id[:3])
+
+
+def team_box_frame(season: str) -> pd.DataFrame:
+    frames = []
+    for st in SEASON_TYPES:
+        d = api.game_log(season, st, current=season == CURRENT_SEASON)
+        rs = d["resultSets"][0]
+        df = pd.DataFrame(rs["rowSet"], columns=rs["headers"])
+        frames.append(df)
+    df = pd.concat(frames, ignore_index=True)
+    df = df[df.GAME_ID.str[:3].isin(["002", "004"])]  # drops play-in / Cup final if present
+    df["team"] = df.TEAM_ABBREVIATION.map(norm_team)
+    df["is_home"] = df.MATCHUP.str.contains(" vs. ")
+    df["opponent"] = df.MATCHUP.str.split(r" vs\. | @ ", regex=True).str[-1].map(norm_team)
+    out = pd.DataFrame({
+        "game_id": df.GAME_ID, "season": season,
+        "season_type": df.GAME_ID.map(season_type_of),
+        "game_date": pd.to_datetime(df.GAME_DATE).dt.date,
+        "team": df.team, "opponent": df.opponent, "is_home": df.is_home, "wl": df.WL,
+        "minutes": df.MIN,
+    })
+    for c in ["PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "REB",
+              "AST", "STL", "BLK", "TOV", "PF", "PLUS_MINUS"]:
+        out[c.lower()] = df[c]
+    # Unfinished games can appear with null stats in a same-day log.
+    return out.dropna(subset=["pts"]).reset_index(drop=True)
+
+
+def bulk_actions(season: str) -> dict[str, list[dict]]:
+    games: dict[str, list[dict]] = {}
+    for playoffs in (False, True):
+        f = open_csv("cdnnba", season, playoffs)
+        if f is None:
+            continue
+        with f:
+            df = pd.read_csv(f, low_memory=False)
+        df = df.sort_values(["gameId", "orderNumber"])
+        df = df.astype(object).where(df.notna(), None)
+        for gid, g in df.groupby("gameId", sort=False):
+            games[f"{int(gid):010d}"] = g.to_dict("records")
+    return games
+
+
+def live_actions(season: str, game_id: str) -> list[dict]:
+    d = api.play_by_play(season, game_id)
+    acts = d["game"]["actions"]
+    return sorted(acts, key=lambda a: a.get("orderNumber", a["actionNumber"]))
+
+
+def apply_overrides(game_id: str, actions: list[dict]) -> list[dict]:
+    """overrides/<game_id>.yaml:
+        note: why
+        actions:
+          - {actionNumber: 28, delete: true}
+          - {actionNumber: 30, set: {teamTricode: BOS}}
+          - {insert_after: 29, action: {actionType: rebound, ...}}
+    """
+    f = OVERRIDES / f"{game_id}.yaml"
+    if not f.exists():
+        return actions
+    spec = yaml.safe_load(f.read_text())
+    acts = [dict(a) for a in actions]
+    for op in spec.get("actions", []):
+        if "insert_after" in op:
+            i = next(i for i, a in enumerate(acts) if a["actionNumber"] == op["insert_after"])
+            acts.insert(i + 1, dict(op["action"]))
+            continue
+        i = next(i for i, a in enumerate(acts) if a["actionNumber"] == op["actionNumber"])
+        if op.get("delete"):
+            acts.pop(i)
+        else:
+            acts[i].update(op.get("set", {}))
+    return acts
+
+
+# ---------------------------------------------------------------- build
+
+def raw_totals(game_id: str, actions: list[dict]) -> list[dict]:
+    """Team totals counted straight from the feed's events, with no possession logic.
+    Used to tell parser bugs (raw == box, possessions != box) from source errors
+    (raw feed itself != box)."""
+    t: dict[str, dict] = {}
+    for a in actions:
+        team = norm_team(a.get("teamTricode"))
+        at = a.get("actionType")
+        if not team:
+            continue
+        r = t.setdefault(team, {"game_id": game_id, "team": team, "pts": 0, "fgm": 0,
+                                "fg3m": 0, "oreb": 0})
+        made = a.get("shotResult") == "Made"
+        if at in ("2pt", "3pt") and made:
+            r["fgm"] += 1
+            r["fg3m"] += at == "3pt"
+            r["pts"] += 2 if at == "2pt" else 3
+        elif at == "freethrow" and made:
+            r["pts"] += 1
+        elif at == "rebound" and a.get("subType") == "offensive" and a.get("personId"):
+            r["oreb"] += 1
+    return list(t.values())
+
+
+def _parse_one(args):
+    gid, acts = args
+    acts = apply_overrides(gid, acts)
+    r = parse_game(acts, gid)
+    rt = raw_totals(gid, acts)
+    for row in rt:
+        row["oreb_label_conflicts"] = r.oreb_label_conflicts.get(row["team"], 0)
+    return gid, r.possessions, r.resyncs, r.lineup_problems, rt
+
+
+def build_season(season: str, fetch_missing: bool = True) -> dict:
+    box = team_box_frame(season)
+    log_games = sorted(box.game_id.unique())
+    bulk = bulk_actions(season)
+    pbp: dict[str, list[dict]] = {}
+    source: dict[str, str] = {}
+    missing = [g for g in log_games if g not in bulk]
+    for g in log_games:
+        if g in bulk:
+            pbp[g], source[g] = bulk[g], "cdnnba"
+    if missing:
+        print(f"  {season}: {len(missing)} games not in bulk files -> nba_api live feed")
+        for i, g in enumerate(missing):
+            if not fetch_missing and not (api.API_DIR / season / "pbp" / f"{g}.json.gz").exists():
+                continue
+            try:
+                pbp[g], source[g] = live_actions(season, g), "nba_api"
+            except Exception as e:
+                print(f"    {g}: could not fetch ({e})")
+            if (i + 1) % 50 == 0:
+                print(f"    fetched {i + 1}/{len(missing)}")
+
+    rows, resyncs, lineup_problems, raw = [], Counter(), [], []
+    with ProcessPoolExecutor() as ex:
+        for gid, poss, rs, lp, rt in ex.map(_parse_one, pbp.items(), chunksize=20):
+            raw.extend(rt)
+            rows.extend(poss)
+            resyncs[gid] = rs
+            lineup_problems.extend(lp)
+
+    meta = box.drop_duplicates("game_id").set_index("game_id")
+    pos = pd.DataFrame(rows)
+    pos["season"] = season
+    pos["season_type"] = pos.game_id.map(season_type_of)
+    pos["game_date"] = pos.game_id.map(meta.game_date)
+
+    # Neutral-site games list both teams as away; take the home team from the pbp score.
+    n_home = box.groupby("game_id").is_home.transform("sum")
+    for gid in box.game_id[n_home != 1].unique():
+        h = home_from_pbp(pbp.get(gid, []))
+        box.loc[box.game_id == gid, "is_home"] = box.loc[box.game_id == gid, "team"] == h
+    home = box[box.is_home].set_index("game_id")
+    away = box[~box.is_home].set_index("game_id")
+    games = pd.DataFrame({"game_id": log_games})
+    games["season"] = season
+    games["season_type"] = games.game_id.map(season_type_of)
+    games["game_date"] = games.game_id.map(meta.game_date)
+    games["home_team"] = games.game_id.map(home.team)
+    games["away_team"] = games.game_id.map(away.team)
+    games["home_pts"] = games.game_id.map(home.pts)
+    games["away_pts"] = games.game_id.map(away.pts)
+    games["pbp_source"] = games.game_id.map(source)
+
+    players = player_rows(pbp, season)
+
+    PARQUET.mkdir(parents=True, exist_ok=True)
+    for name, df in [("possessions", pos), ("games", games), ("team_box", box),
+                     ("players_seen", players),
+                     ("pbp_raw_totals", pd.DataFrame(raw).assign(season=season))]:
+        d = PARQUET / name
+        d.mkdir(exist_ok=True)
+        df.to_parquet(d / f"{season}.parquet", index=False)
+
+    return {"season": season, "games_in_log": len(log_games), "games_parsed": len(pbp),
+            "games_missing_pbp": sorted(set(log_games) - set(pbp)),
+            "possessions": len(pos), "resyncs": sum(resyncs.values()),
+            "lineup_problems": len(lineup_problems)}
+
+
+def home_from_pbp(actions: list[dict]) -> str | None:
+    prev = 0
+    for a in actions:
+        sh = a.get("scoreHome")
+        try:
+            sh = int(sh)
+        except (TypeError, ValueError):
+            continue
+        if sh > prev and a.get("teamTricode"):
+            return norm_team(a["teamTricode"])
+        prev = sh
+    return None
+
+
+def player_rows(pbp: dict[str, list[dict]], season: str) -> pd.DataFrame:
+    names: dict[int, str] = {}
+    for acts in pbp.values():
+        for a in acts:
+            pid = a.get("personId")
+            if pid and a.get("playerNameI") and a.get("teamTricode"):
+                names[int(pid)] = a["playerNameI"]
+    return pd.DataFrame({"player_id": list(names), "pbp_name": list(names.values()),
+                         "season": season})
+
+
+# ---------------------------------------------------------------- warehouse
+
+def build_warehouse() -> None:
+    from nba_api.stats.static import teams as static_teams
+
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect(str(DB_PATH))
+    con.execute((ROOT / "src" / "db" / "schema.sql").read_text())
+
+    t = pd.DataFrame(static_teams.get_teams())
+    con.register("t", t)
+    con.execute("""INSERT INTO teams SELECT id, abbreviation, full_name, city, nickname FROM t""")
+
+    pq = lambda name: f"read_parquet('{PARQUET / name}/*.parquet', union_by_name=true)"
+    con.execute(f"INSERT INTO games SELECT * FROM {pq('games')} ORDER BY game_id")
+    con.execute(f"INSERT INTO team_box BY NAME SELECT * FROM {pq('team_box')}")
+    con.execute(f"INSERT INTO possessions BY NAME SELECT * FROM {pq('possessions')} "
+                "ORDER BY game_id, possession_num")
+
+    try:
+        d = api.all_players()["resultSets"][0]
+        cap = pd.DataFrame(d["rowSet"], columns=d["headers"])[["PERSON_ID", "DISPLAY_FIRST_LAST"]]
+    except Exception as e:
+        print(f"  CommonAllPlayers unavailable ({e}); using play-by-play names")
+        cap = pd.DataFrame(columns=["PERSON_ID", "DISPLAY_FIRST_LAST"])
+    con.register("cap", cap)
+    con.execute(f"""
+        INSERT INTO players
+        SELECT s.player_id,
+               coalesce(any_value(cap.DISPLAY_FIRST_LAST), arg_max(s.pbp_name, s.season)),
+               min(s.season), max(s.season)
+        FROM {pq('players_seen')} s LEFT JOIN cap ON cap.PERSON_ID = s.player_id
+        GROUP BY s.player_id
+    """)
+    con.close()
+
+
+# ---------------------------------------------------------------- validation
+
+VALIDATION_SQL = """
+WITH p AS (
+    SELECT game_id, offense_team AS team,
+           sum(points) AS pts, sum(fg2m + fg3m) AS fgm, sum(fg3m) AS fg3m,
+           sum(n_off_rebounds - n_team_off_rebounds) AS oreb
+    FROM possessions WHERE season = $season GROUP BY ALL
+)
+SELECT b.game_id, b.game_date, b.team, g.pbp_source,
+       b.pts, p.pts AS pbp_pts, r.pts AS raw_pts,
+       b.fgm, p.fgm AS pbp_fgm, r.fgm AS raw_fgm,
+       b.fg3m, p.fg3m AS pbp_fg3m, r.fg3m AS raw_fg3m,
+       b.oreb, p.oreb AS pbp_oreb, r.oreb AS raw_oreb, r.oreb_label_conflicts
+FROM team_box b
+JOIN games g USING (game_id)
+LEFT JOIN p ON p.game_id = b.game_id AND p.team = b.team
+LEFT JOIN read_parquet('PARQUET_DIR/pbp_raw_totals/*.parquet') r
+       ON r.game_id = b.game_id AND r.team = b.team
+WHERE b.season = $season
+"""
+
+
+def validate(seasons: list[str]) -> pd.DataFrame:
+    con = duckdb.connect(str(DB_PATH), read_only=True)
+    REPORTS.mkdir(exist_ok=True)
+    summary = []
+    for s in seasons:
+        sql = VALIDATION_SQL.replace("PARQUET_DIR", str(PARQUET))
+        df = con.execute(sql, {"season": s}).df()
+        stats = ["pts", "fgm", "fg3m", "oreb"]
+        for c in stats:
+            df[f"d_{c}"] = df[f"pbp_{c}"] - df[c]
+        df["ok"] = (df[[f"d_{c}" for c in stats]] == 0).all(axis=1)
+        # cause: 'no_pbp' | 'source' (raw feed already disagrees with the box on every
+        # differing stat) | 'parser' (possession totals differ from the raw feed)
+        raw_eq_box = pd.concat([(df[f"raw_{c}"] == df[c]) | (df[f"d_{c}"] == 0) for c in stats],
+                               axis=1).all(axis=1)
+        pbp_eq_raw = pd.concat([df[f"pbp_{c}"] == df[f"raw_{c}"] for c in stats],
+                               axis=1).all(axis=1)
+        df["cause"] = None
+        df.loc[~df.ok & df.pbp_pts.isna(), "cause"] = "no_pbp"
+        df.loc[~df.ok & df.pbp_pts.notna() & pbp_eq_raw & ~raw_eq_box, "cause"] = "source"
+        # Feed labels a rebound 'offensive' though the team was on defense; box follows feed.
+        relabel = ((df.pbp_oreb + df.oreb_label_conflicts == df.raw_oreb)
+                   & (df.d_pts == 0) & (df.d_fgm == 0) & (df.d_fg3m == 0))
+        df.loc[~df.ok & df.cause.isna() & relabel & (df.raw_oreb == df.oreb),
+               "cause"] = "feed_label"
+        df.loc[~df.ok & df.cause.isna() & relabel, "cause"] = "feed_label+source"
+        df.loc[~df.ok & df.pbp_pts.notna() & df.cause.isna(), "cause"] = "parser"
+        games_ok = df.groupby("game_id").ok.all()
+        bad = df[df.game_id.isin(games_ok[~games_ok].index)].sort_values(["game_id", "team"])
+        bad.to_csv(REPORTS / f"validation_{s}.csv", index=False)
+        summary.append({
+            "season": s, "games": len(games_ok), "exact": int(games_ok.sum()),
+            "match_rate": round(100 * games_ok.mean(), 2),
+            "no_pbp": int(df.pbp_pts.isna().groupby(df.game_id).any().sum()),
+            "source_err_games": int(df[df.cause == "source"].game_id.nunique()),
+            "feed_label_games": int(df[df.cause.fillna("").str.startswith("feed_label")]
+                                    .game_id.nunique()),
+            "parser_err_games": int(df[df.cause == "parser"].game_id.nunique()),
+            "pts_off": int((df.d_pts.fillna(1) != 0).sum()),
+            "fgm_off": int((df.d_fgm.fillna(1) != 0).sum()),
+            "fg3m_off": int((df.d_fg3m.fillna(1) != 0).sum()),
+            "oreb_off": int((df.d_oreb.fillna(1) != 0).sum()),
+        })
+    con.close()
+    out = pd.DataFrame(summary)
+    out.to_csv(REPORTS / "validation_summary.csv", index=False)
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seasons", nargs="*", default=ALL_SEASONS)
+    ap.add_argument("--no-fetch", action="store_true", help="only use cached nba_api pbp")
+    a = ap.parse_args()
+    stats = []
+    for s in a.seasons:
+        print(f"building {s}")
+        st = build_season(s, fetch_missing=not a.no_fetch)
+        print(f"  {st}")
+        stats.append(st)
+    (REPORTS).mkdir(exist_ok=True)
+    (REPORTS / "build_stats.json").write_text(json.dumps(stats, indent=2, default=str))
+    print("building warehouse")
+    build_warehouse()
+    print(validate(ALL_SEASONS if a.seasons == ALL_SEASONS else a.seasons).to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()

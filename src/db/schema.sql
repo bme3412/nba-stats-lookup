@@ -1,0 +1,72 @@
+-- Warehouse DDL. Tables are rebuilt from data/parquet/ by src/etl/load.py.
+-- Conventions (season format, team tricodes, possession definition): see CLAUDE.md.
+
+CREATE OR REPLACE TABLE teams (
+    team_id       BIGINT PRIMARY KEY,
+    team          VARCHAR NOT NULL,      -- official tricode, e.g. 'BOS'
+    full_name     VARCHAR,
+    city          VARCHAR,
+    nickname      VARCHAR
+);
+
+CREATE OR REPLACE TABLE players (
+    player_id     BIGINT PRIMARY KEY,
+    player_name   VARCHAR,
+    first_season  VARCHAR,               -- first season in this warehouse, e.g. '2021-22'
+    last_season   VARCHAR
+);
+
+CREATE OR REPLACE TABLE games (
+    game_id       VARCHAR PRIMARY KEY,   -- '0022400001'
+    season        VARCHAR NOT NULL,      -- '2024-25'
+    season_type   VARCHAR NOT NULL,      -- 'Regular Season' | 'Playoffs'
+    game_date     DATE NOT NULL,
+    home_team     VARCHAR NOT NULL,
+    away_team     VARCHAR NOT NULL,
+    home_pts      INTEGER,
+    away_pts      INTEGER,
+    pbp_source    VARCHAR                -- 'cdnnba' (nba_data bulk) | 'nba_api'
+);
+
+CREATE OR REPLACE TABLE team_box (       -- official team box scores (validation truth)
+    game_id       VARCHAR NOT NULL,
+    season        VARCHAR NOT NULL,
+    season_type   VARCHAR NOT NULL,
+    game_date     DATE NOT NULL,
+    team          VARCHAR NOT NULL,
+    opponent      VARCHAR NOT NULL,
+    is_home       BOOLEAN,
+    wl            VARCHAR,
+    minutes       INTEGER,
+    pts INTEGER, fgm INTEGER, fga INTEGER, fg3m INTEGER, fg3a INTEGER,
+    ftm INTEGER, fta INTEGER, oreb INTEGER, dreb INTEGER, reb INTEGER,
+    ast INTEGER, stl INTEGER, blk INTEGER, tov INTEGER, pf INTEGER,
+    plus_minus INTEGER,
+    PRIMARY KEY (game_id, team)
+);
+
+CREATE OR REPLACE TABLE possessions (
+    game_id             VARCHAR NOT NULL,
+    possession_num      INTEGER NOT NULL,  -- order within the game, from 1
+    season              VARCHAR NOT NULL,
+    season_type         VARCHAR NOT NULL,
+    game_date           DATE NOT NULL,
+    offense_team        VARCHAR NOT NULL,
+    defense_team        VARCHAR NOT NULL,
+    period              INTEGER NOT NULL,  -- 5+ = overtime
+    start_reason        VARCHAR NOT NULL,  -- made_fg|made_ft|def_rebound|turnover|period_start|other
+    end_reason          VARCHAR,           -- made_fg|made_ft|def_rebound|turnover|period_end|...
+    had_off_rebound     BOOLEAN NOT NULL,
+    n_off_rebounds      INTEGER NOT NULL,  -- player + team offensive rebounds
+    n_team_off_rebounds INTEGER NOT NULL,  -- team part (box-score OREB = difference)
+    points              INTEGER NOT NULL,
+    fg2m INTEGER NOT NULL, fg2a INTEGER NOT NULL,
+    fg3m INTEGER NOT NULL, fg3a INTEGER NOT NULL,
+    corner3m            INTEGER NOT NULL,
+    ftm INTEGER NOT NULL, fta INTEGER NOT NULL,
+    turnovers           INTEGER NOT NULL,
+    lineup_off          BIGINT[],          -- sorted player_ids on court
+    lineup_def          BIGINT[],
+    seconds             DOUBLE NOT NULL,
+    PRIMARY KEY (game_id, possession_num)
+);

@@ -1,0 +1,56 @@
+[
+  {
+    "season": "2021-22",
+    "games_in_log": 1317,
+    "games_parsed": 1317,
+    "games_missing_pbp": [],
+    "possessions": 258315,
+    "resyncs": 255,
+    "lineup_problems": 0
+  },
+  {
+    "season": "2022-23",
+    "games_in_log": 1314,
+    "games_parsed": 1314,
+    "games_missing_pbp": [],
+    "possessions": 260735,
+    "resyncs": 214,
+    "lineup_problems": 0
+  },
+  {
+    "season": "2023-24",
+    "games_in_log": 1312,
+    "games_parsed": 1312,
+    "games_missing_pbp": [],
+    "possessions": 257870,
+    "resyncs": 215,
+    "lineup_problems": 0
+  },
+  {
+    "season": "2024-25",
+    "games_in_log": 1314,
+    "games_parsed": 1314,
+    "games_missing_pbp": [],
+    "possessions": 259944,
+    "resyncs": 262,
+    "lineup_problems": 0
+  },
+  {
+    "season": "2025-26",
+    "games_in_log": 1315,
+    "games_parsed": 1315,
+    "games_missing_pbp": [],
+    "possessions": 262170,
+    "resyncs": 307,
+    "lineup_problems": 0
+  },
+  {
+    "season": "2026-27",
+    "games_in_log": 395,
+    "games_parsed": 395,
+    "games_missing_pbp": [],
+    "possessions": 78284,
+    "resyncs": 94,
+    "lineup_problems": 1
+  }
+]
