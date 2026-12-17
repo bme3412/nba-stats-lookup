@@ -48,8 +48,9 @@ with a player on the floor) come from team_possessions with list_contains(lineup
 take ids from players or player_box. Match names with ILIKE and strip_accents (Jokić is stored \
 with the accent). For "per game" player numbers, average over the player's games and show \
 games played; for leaders, say how many games the leader has played.
-- Tags: a question may end with "[Tagged by the user, exact ids: ...]". Those are the exact \
-team tricode / player_id for each @name: filter on them directly instead of matching names.
+- Tags: a question may end with "[Tagged by the user, exact ids: ...]". @Name is a team (exact \
+tricode) and #Name is a player (exact player_id): filter on them directly instead of matching \
+names.
 - Rank questions: ORDER BY the metric and LIMIT to a sensible number. Include \
 sample_possessions or games so the reader can judge sample size, and warn when it is small \
 (for example under 300 possessions for a lineup or player split).
@@ -163,8 +164,8 @@ class Agent:
 
     def ask(self, question: str, on_event: Callable[[str], None] | None = None,
             mentions: list[dict] | None = None) -> Answer:
-        """mentions: teams/players the user tagged with @ ({kind, id, name}); passed to the
-        model as exact ids so it does not have to resolve names."""
+        """mentions: teams (@) and players (#) the user tagged ({kind, id, name}); passed to
+        the model as exact ids so it does not have to resolve names."""
         emit = on_event or (lambda _msg: None)
         emit("Thinking")
         start = len(self.messages)
@@ -172,7 +173,7 @@ class Agent:
         if mentions:
             tags = "; ".join(
                 f"@{m['name']} = team '{m['id']}'" if m["kind"] == "team"
-                else f"@{m['name']} = player_id {int(m['id'])}" for m in mentions)
+                else f"#{m['name']} = player_id {int(m['id'])}" for m in mentions)
             content = f"{question}\n\n[Tagged by the user, exact ids: {tags}]"
         self.messages.append({"role": "user", "content": content})
         queries: list[QueryRecord] = []

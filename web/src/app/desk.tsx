@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Answer, Mention, Meta, askStream, getMeta, resetSession } from "./api";
+import { Answer, Mention, Meta, SIGIL, askStream, getMeta, resetSession } from "./api";
 import Composer from "./composer";
 import AnswerChart from "./chart";
 import s from "./page.module.css";
@@ -101,7 +101,7 @@ const GAME_ID_RE = /^\d{10}$/;
 /** The question with its @tags highlighted. */
 function Tagged({ text, mentions }: { text: string; mentions: Mention[] }) {
   if (!mentions.length) return <>{text}</>;
-  const names = mentions.map((m) => `@${m.name}`).sort((a, b) => b.length - a.length);
+  const names = mentions.map((m) => `${SIGIL[m.kind]}${m.name}`).sort((a, b) => b.length - a.length);
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const parts = text.split(new RegExp(`(${names.map(esc).join("|")})`));
   return (
@@ -407,7 +407,9 @@ export default function Desk() {
       top={turns.length === 0}
       inputRef={input}
       placeholder={
-        turns.length ? "Ask a follow-up… (@ to tag a team or player)" : "Ask anything. Type @ to tag a team or player"
+        turns.length
+          ? "Ask a follow-up… (@ team, # player)"
+          : "Ask anything. Type @ for a team, # for a player"
       }
     />
   );

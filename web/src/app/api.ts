@@ -36,9 +36,16 @@ export type Answer = {
 export type Entity = { kind: "team" | "player"; id: string; name: string; detail: string };
 export type Mention = { kind: "team" | "player"; id: string; name: string };
 
-/** Teams and players matching q, for @-tagging. */
-export async function searchEntities(q: string, signal?: AbortSignal): Promise<Entity[]> {
-  const r = await fetch(`${API_URL}/api/entities?q=${encodeURIComponent(q)}`, { signal });
+/** @ tags a team, # tags a player. */
+export const SIGIL = { team: "@", player: "#" } as const;
+
+/** Teams (all 30 for an empty q) or players matching q, for tagging. */
+export async function searchEntities(
+  q: string,
+  kind: Entity["kind"],
+  signal?: AbortSignal,
+): Promise<Entity[]> {
+  const r = await fetch(`${API_URL}/api/entities?q=${encodeURIComponent(q)}&kind=${kind}`, { signal });
   if (!r.ok) return [];
   return r.json();
 }

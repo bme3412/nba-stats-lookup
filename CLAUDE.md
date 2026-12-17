@@ -148,9 +148,10 @@ the feed is provably wrong.
 - `src/api/server.py` (FastAPI, 127.0.0.1:8000 only, no auth): `GET /api/meta`, `POST /api/ask`,
   `POST /api/ask/stream` (SSE: `session`, `step`, `answer`, `error`), `POST /api/session/reset`.
   One `Agent` per session id (in memory, 6 h TTL, max 50), so follow-ups keep context.
-- `@`-tagging: `GET /api/entities?q=` (teams + players, accent-insensitive, current players
-  first) feeds the picker in `web/src/app/composer.tsx`. Tags go to `/api/ask*` as `mentions`
-  and `Agent.ask(mentions=...)` appends them to the question as exact tricodes / player_ids.
+- Tagging: `@` tags a team, `#` tags a player. `GET /api/entities?q=&kind=team|player` (all 30
+  teams for a bare `@`; up to 12 players, accent-insensitive, current players first) feeds the
+  picker in `web/src/app/composer.tsx`. Tags go to `/api/ask*` as `mentions` and
+  `Agent.ask(mentions=...)` appends them to the question as exact tricodes / player_ids.
 - `Agent.ask(q, on_event=...)` emits progress labels.
 - `web/` (Next.js 16, App Router): one client page (`src/app/desk.tsx`) that calls the API directly
   (`NEXT_PUBLIC_API_URL`, default http://127.0.0.1:8000; CORS allows localhost:3000). It shows the

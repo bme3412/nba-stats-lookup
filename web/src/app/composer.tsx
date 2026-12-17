@@ -1,16 +1,16 @@
 "use client";
 
-// Question box with @-tagging: typing "@" opens a list of matching teams and players.
+// Question box with tagging: "@" opens the teams, "#" opens a player search.
 // Picked tags are sent with the question as exact ids (see Agent.ask(mentions=...)).
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Entity, Mention, searchEntities } from "./api";
+import { Entity, Mention, SIGIL, searchEntities } from "./api";
 import s from "./page.module.css";
 
-// "@" at the start or after a space, then up to 30 name characters, ending at the caret.
-const TAG_RE = /(^|\s)@([\p{L}\p{M}.' -]{0,30})$/u;
+// "@" or "#" at the start or after a space, then up to 30 name characters, ending at the caret.
+const TAG_RE = /(^|\s)([@#])([\p{L}\p{M}.' -]{0,30})$/u;
 
-type Picker = { start: number; query: string; items: Entity[]; active: number };
+type Picker = { start: number; kind: Entity["kind"]; query: string; items: Entity[]; active: number };
 
 export default function Composer({
   value,
@@ -34,14 +34,15 @@ export default function Composer({
   const req = useRef<AbortController | null>(null);
   const listId = useId();
 
-  // Drop tags whose "@name" was edited away.
-  const live = mentions.filter((m) => value.includes(`@${m.name}`));
+  // Drop tags whose "@team" / "#player" was edited away.
+  const live = mentions.filter((m) => value.includes(`${SIGIL[m.kind]}${m.name}`));
 
   useEffect(() => () => req.current?.abort(), []);
 
   function lookFor(text: string, caret: number) {
     const m = TAG_RE.exec(text.slice(0, caret));
-    const query = m?.[2] ?? null;
+    const query = m?.[3] ?? null;
+    const kind: Entity["kind"] = m?.[2] === "#" ? "player" : "team";
     // Close on no "@", or once the "query" has turned into a sentence (3+ words).
     if (query === null || query.trim().split(/\s+/).length > 3) {
       setPicker(null);
@@ -51,12 +52,12 @@ export default function Composer({
     req.current?.abort();
     const ctl = new AbortController();
     req.current = ctl;
-    searchEntities(query, ctl.signal)
+    searchEntities(query, kind, ctl.signal)
       .then((items) => {
         if (ctl.signal.aborted) return;
         // A space-containing query with no hits is ordinary text, not a tag.
         if (!items.length && /\s/.test(query)) setPicker(null);
-        else setPicker({ start, query, items, active: 0 });
+        else setPicker({ start, kind, query, items, active: 0 });
       })
       .catch(() => undefined);
   }
@@ -65,7 +66,7 @@ export default function Composer({
     if (!picker) return;
     const el = inputRef.current;
     const caret = el?.selectionStart ?? value.length;
-    const tag = `@${e.name} `;
+    const tag = `${SIGIL[e.kind]}${e.name} `;
     const next = value.slice(0, picker.start) + tag + value.slice(caret);
     onChange(next);
     setMentions((ms) => [...ms.filter((m) => m.id !== e.id || m.kind !== e.kind),
@@ -86,6 +87,13 @@ export default function Composer({
   }
 
   const open = picker !== null && picker.items.length > 0;
+  // "#" with nothing typed yet, or no match: say what to do instead of showing nothing.
+  const hint =
+    picker !== null && picker.items.length === 0
+      ? picker.query.trim()
+        ? `No ${picker.kind === "player" ? "player" : "team"} matches “${picker.query.trim()}”`
+        : "Type a player’s name"
+      : null;
 
   return (
     <form
@@ -118,6 +126,11 @@ export default function Composer({
           }}
           onBlur={() => setPicker(null)}
           onKeyDown={(e) => {
+            if (picker && e.key === "Escape") {
+              e.preventDefault();
+              setPicker(null);
+              return;
+            }
             if (open) {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
@@ -131,11 +144,6 @@ export default function Composer({
                 pick(picker.items[picker.active]);
                 return;
               }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                setPicker(null);
-                return;
-              }
             }
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -143,8 +151,14 @@ export default function Composer({
             }
           }}
         />
+        {hint && (
+          <div className={`${s.picker} ${s.pickHint} ${top ? s.pickerDown : s.pickerUp}`} role="status">
+            {hint}
+          </div>
+        )}
         {open && (
-          <ul id={listId} role="listbox" className={`${s.picker} ${top ? s.pickerDown : s.pickerUp}`}>
+          <ul id={listId} role="listbox" aria-label={picker.kind === "team" ? "Teams" : "Players"}
+            className={`${s.picker} ${top ? s.pickerDown : s.pickerUp}`}>
             {picker.items.map((it, i) => (
               <li
                 key={`${it.kind}-${it.id}`}
@@ -158,7 +172,7 @@ export default function Composer({
                 }}
                 onMouseEnter={() => setPicker({ ...picker, active: i })}
               >
-                <span className={s.pickKind}>{it.kind === "team" ? "Team" : "Player"}</span>
+                <span className={s.pickKind}>{it.kind === "team" ? it.id : "#"}</span>
                 <span className={s.pickName}>{it.name}</span>
                 <span className={s.pickDetail}>{it.kind === "team" ? "" : it.detail}</span>
               </li>

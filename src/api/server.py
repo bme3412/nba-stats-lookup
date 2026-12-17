@@ -3,7 +3,9 @@
     uv run uvicorn src.api.server:app --host 127.0.0.1 --port 8000     (or: make api)
 
 GET  /api/meta          coverage, current season, metrics, teams
-GET  /api/entities?q=   teams and players matching q, for @-tagging (accent-insensitive)
+GET  /api/entities?q=&kind=team|player
+                        teams (all 30, filtered by q) or players matching q, for tagging:
+                        @ tags a team, # tags a player (accent-insensitive)
 POST /api/ask           {question, session_id?, mentions?} -> answer JSON (Answer.to_dict +
                         session_id); mentions = [{kind: team|player, id, name}] tagged with @
 POST /api/ask/stream    same input; Server-Sent Events:
@@ -110,13 +112,19 @@ def meta() -> dict:
     }
 
 
-def search_entities(con, q: str, limit: int = 8) -> list[dict]:
-    """Teams and players whose names match q (case- and accent-insensitive).
+def search_entities(con, q: str, kind: str | None = None, limit: int | None = None) -> list[dict]:
+    """Teams and/or players whose names match q (case- and accent-insensitive).
 
+    kind='team': every team when q is empty (30), else the matching teams.
+    kind='player': matching players (none for an empty q), at most 12.
     Prefix matches first, then current players before past ones.
     """
     q = q.strip()
+    if limit is None:
+        limit = 30 if kind == "team" else 12
     if not q:
+        if kind == "player":
+            return []
         return [{"kind": "team", "id": t, "name": n, "detail": t}
                 for t, n in con.execute("SELECT team, full_name FROM teams ORDER BY full_name")
                 .fetchall()][:limit]
@@ -144,16 +152,18 @@ def search_entities(con, q: str, limit: int = 8) -> list[dict]:
                      GROUP BY player_id) b USING (player_id)
           WHERE strip_accents(lower(p.player_name)) LIKE '%' || k || '%')
         SELECT kind, id, name, detail FROM (SELECT * FROM t UNION ALL SELECT * FROM p)
+        WHERE ? IS NULL OR kind = ?
         ORDER BY pre, past, kind DESC, name
-        LIMIT ?""", [q, limit]).fetchall()
+        LIMIT ?""", [q, kind, kind, limit]).fetchall()
     return [{"kind": k, "id": i, "name": n, "detail": d} for k, i, n, d in rows]
 
 
 @app.get("/api/entities")
-def entities(q: str = Query("", max_length=40)) -> list[dict]:
+def entities(q: str = Query("", max_length=40),
+             kind: Literal["team", "player"] | None = None) -> list[dict]:
     con = connect()
     try:
-        return search_entities(con, q)
+        return search_entities(con, q, kind)
     finally:
         con.close()
 
