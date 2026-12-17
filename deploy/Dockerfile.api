@@ -1,0 +1,17 @@
+# API: FastAPI + the Claude agent. Reads the warehouse from /data (mounted read-only).
+FROM python:3.12-slim
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+COPY pyproject.toml uv.lock .python-version ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY src ./src
+COPY metrics.yaml ./
+ENV PATH=/app/.venv/bin:$PATH \
+    NBA_DB_PATH=/data/warehouse.duckdb \
+    USAGE_LOG=/state/usage.jsonl
+RUN useradd --create-home app && mkdir -p /state && chown app /state
+USER app
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"
+CMD ["uvicorn", "src.api.server:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

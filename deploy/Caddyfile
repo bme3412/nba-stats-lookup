@@ -1,0 +1,20 @@
+# HTTPS and routing. SITE_ADDRESS is a hostname that points at the server, e.g. the free
+# sslip.io form 203-0-113-5.sslip.io (no domain needed) or nba.example.com later.
+{$SITE_ADDRESS} {
+	# API: no compression and no buffering, so answers stream as they are produced
+	handle /api/* {
+		reverse_proxy api:8000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}

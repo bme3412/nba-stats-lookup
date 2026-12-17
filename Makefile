@@ -1,4 +1,4 @@
-.PHONY: etl download build nightly test validate metrics ask api web evals
+.PHONY: etl download build nightly test validate metrics ask api web evals deploy-data publish
 
 etl: download build
 
@@ -35,3 +35,11 @@ web:
 # Run the agent eval set (one agent run per case: costs API calls). ONLY="id id" for a subset.
 evals:
 	uv run python -m evals.run $(if $(ONLY),--only $(ONLY),)
+
+# Upload data/warehouse.duckdb to the server and restart its API (deploy/README.md)
+#   make deploy-data HOST=root@203.0.113.5
+deploy-data:
+	deploy/push_data.sh $(HOST)
+
+# Nightly update here, then upload: make publish HOST=root@203.0.113.5
+publish: nightly deploy-data

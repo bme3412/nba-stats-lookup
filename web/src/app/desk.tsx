@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Answer, Mention, Meta, SIGIL, askStream, getMeta, resetSession } from "./api";
+import {
+  AccessError, Answer, Mention, Meta, SIGIL, askStream, getAccess, getMeta, resetSession, setCode,
+} from "./api";
 import Composer from "./composer";
 import AnswerChart from "./chart";
 import s from "./page.module.css";
@@ -331,9 +333,64 @@ function TurnView({ turn, now, teams }: { turn: Turn; now: number; teams: Team[]
   );
 }
 
+/** Asks for an access code when the API requires one, and checks it before saving it. */
+function CodeGate({ onAccepted }: { onAccepted: () => void }) {
+  const [code, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  return (
+    <div className={s.shell}>
+      <header className={s.masthead}>
+        <div className={s.brand}>
+          <span className={s.mark} aria-hidden="true" />
+          <span className={s.brandText}>Beyond the Box</span>
+        </div>
+      </header>
+      <main className={s.gate}>
+        <h1 className={s.gateTitle}>Enter your access code</h1>
+        <p className={s.gateText}>This app is shared by invitation. Your code was sent to you with the link.</p>
+        <form
+          className={s.gateForm}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setChecking(true);
+            setError(null);
+            setCode(code.trim());
+            try {
+              await getAccess();
+              onAccepted();
+            } catch (err) {
+              setCode("");
+              setError(err instanceof AccessError ? "That code wasn't accepted." : "Can't reach the server right now.");
+            } finally {
+              setChecking(false);
+            }
+          }}
+        >
+          <label htmlFor="code" className={s.srOnly}>
+            Access code
+          </label>
+          <input id="code" type="password" autoComplete="off" autoFocus value={code}
+            onChange={(e) => setDraft(e.target.value)} placeholder="Access code" />
+          <button type="submit" disabled={checking || !code.trim()}>
+            {checking ? "Checking" : "Enter"}
+          </button>
+        </form>
+        {error && (
+          <p className={s.gateError} role="alert">
+            {error}
+          </p>
+        )}
+      </main>
+    </div>
+  );
+}
+
 export default function Desk() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
+  const [needCode, setNeedCode] = useState(false);
+  const [remaining, setRemaining] = useState<number | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -346,7 +403,13 @@ export default function Desk() {
   const busy = turns.some((t) => t.status === "pending");
 
   useEffect(() => {
-    getMeta().then(setMeta, (e: Error) => setMetaError(e.message));
+    getMeta().then(
+      (m) => {
+        setMeta(m);
+        getAccess().then((a) => setRemaining(a.remaining_today), () => undefined);
+      },
+      (e: Error) => (e instanceof AccessError ? setNeedCode(true) : setMetaError(e.message)),
+    );
   }, []);
 
   useEffect(() => {
@@ -379,7 +442,10 @@ export default function Desk() {
       {
         onSession: setSessionId,
         onStep: (label) => patch(id, (t) => ({ ...t, steps: [...t.steps, { label, at: stamp() }] })),
-        onAnswer: (a) => patch(id, (t) => ({ ...t, status: "done", answer: a, finishedAt: stamp() })),
+        onAnswer: (a) => {
+          patch(id, (t) => ({ ...t, status: "done", answer: a, finishedAt: stamp() }));
+          getAccess().then((x) => setRemaining(x.remaining_today), () => undefined);
+        },
         onError: (message) =>
           patch(id, (t) => ({ ...t, status: "error", error: message, finishedAt: stamp() })),
       },
@@ -421,6 +487,18 @@ export default function Desk() {
     />
   );
 
+  if (needCode) {
+    return (
+      <CodeGate
+        onAccepted={() => {
+          setNeedCode(false);
+          getMeta().then(setMeta, (e: Error) => setMetaError(e.message));
+          getAccess().then((a) => setRemaining(a.remaining_today), () => undefined);
+        }}
+      />
+    );
+  }
+
   return (
     <div className={s.shell}>
       <header className={s.masthead}>
@@ -436,6 +514,9 @@ export default function Desk() {
             <span>
               {regular.length > 0 && <>{regular[0].season} to today</>}
               {current && <> · updated {monthDay(current.through)}</>}
+              {remaining !== null && (
+                <> · {remaining} question{remaining === 1 ? "" : "s"} left today</>
+              )}
             </span>
           ) : metaError ? (
             <span className={s.offline}>API offline. Start it with make api</span>

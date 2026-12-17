@@ -1,0 +1,32 @@
+# Beyond the Box on one server: Caddy (HTTPS) -> web (Next.js) and api (FastAPI + agent).
+#   cd deploy && cp .env.example .env   # fill it in
+#   docker compose up -d --build
+# data/warehouse.duckdb is uploaded from the machine that builds it (deploy/push_data.sh).
+services:
+  api:
+    build: { context: .., dockerfile: deploy/Dockerfile.api }
+    env_file: .env
+    volumes:
+      - ./data:/data:ro          # warehouse.duckdb
+      - ./state:/state           # usage.jsonl (questions asked, daily caps)
+    restart: unless-stopped
+
+  web:
+    build: { context: .., dockerfile: deploy/Dockerfile.web }
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data         # certificates
+      - caddy_config:/config
+    depends_on: [api, web]
+    restart: unless-stopped
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}

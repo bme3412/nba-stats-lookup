@@ -3,3 +3,6 @@ data/
 __pycache__/
 .pytest_cache/
 reports/etl_log.txt
+deploy/.env
+deploy/data/
+deploy/state/

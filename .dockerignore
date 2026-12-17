@@ -1,0 +1,13 @@
+data/
+deploy/.env
+deploy/data/
+deploy/state/
+.venv/
+**/__pycache__/
+.pytest_cache/
+web/node_modules/
+web/.next/
+evals/results/
+reports/
+overrides/
+tests/

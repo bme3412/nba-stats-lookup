@@ -1,6 +1,61 @@
 // Client for the FastAPI backend (src/api/server.py).
 
+// "" when the UI and API share an origin (deploy/: Caddy routes /api to the API).
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+
+// ---------------------------------------------------------------- access code
+
+const CODE_KEY = "btb-access-code";
+
+/** Thrown when the API wants an access code (HTTP 401). */
+export class AccessError extends Error {}
+
+export function getCode(): string {
+  try {
+    return localStorage.getItem(CODE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function setCode(code: string): void {
+  try {
+    if (code) localStorage.setItem(CODE_KEY, code);
+    else localStorage.removeItem(CODE_KEY);
+  } catch {
+    /* storage unavailable: the code lasts for this page only */
+  }
+}
+
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const code = getCode();
+  return code ? { ...extra, "x-access-code": code } : extra;
+}
+
+export type AccessStatus = {
+  required: boolean;
+  name: string;
+  used_today: number;
+  limit_per_day: number;
+  remaining_today: number | null;
+};
+
+/** Who the stored code belongs to and questions left today; AccessError if it is wrong. */
+export async function getAccess(): Promise<AccessStatus> {
+  const r = await fetch(`${API_URL}/api/access`, { headers: authHeaders() });
+  if (r.status === 401) throw new AccessError((await r.json().catch(() => ({}))).detail ?? "");
+  if (!r.ok) throw new Error(`access: HTTP ${r.status}`);
+  return r.json();
+}
+
+async function detail(r: Response): Promise<string> {
+  const body = await r.text().catch(() => "");
+  try {
+    return JSON.parse(body).detail ?? body;
+  } catch {
+    return body;
+  }
+}
 
 export type MetricDef = { name: string; label: string; definition: string; caveat?: string | null };
 
@@ -45,7 +100,8 @@ export async function searchEntities(
   kind: Entity["kind"],
   signal?: AbortSignal,
 ): Promise<Entity[]> {
-  const r = await fetch(`${API_URL}/api/entities?q=${encodeURIComponent(q)}&kind=${kind}`, { signal });
+  const r = await fetch(`${API_URL}/api/entities?q=${encodeURIComponent(q)}&kind=${kind}`,
+    { signal, headers: authHeaders() });
   if (!r.ok) return [];
   return r.json();
 }
@@ -58,7 +114,8 @@ export type Meta = {
 };
 
 export async function getMeta(): Promise<Meta> {
-  const r = await fetch(`${API_URL}/api/meta`);
+  const r = await fetch(`${API_URL}/api/meta`, { headers: authHeaders() });
+  if (r.status === 401) throw new AccessError(await detail(r));
   if (!r.ok) throw new Error(`meta: HTTP ${r.status}`);
   return r.json();
 }
@@ -66,7 +123,7 @@ export async function getMeta(): Promise<Meta> {
 export async function resetSession(sessionId: string): Promise<void> {
   await fetch(`${API_URL}/api/session/reset`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: authHeaders({ "content-type": "application/json" }),
     body: JSON.stringify({ session_id: sessionId }),
   }).catch(() => undefined);
 }
@@ -90,7 +147,7 @@ export async function askStream(
   try {
     r = await fetch(`${API_URL}/api/ask/stream`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: authHeaders({ "content-type": "application/json" }),
       body: JSON.stringify({ question, session_id: sessionId, mentions }),
       signal,
     });
@@ -98,9 +155,17 @@ export async function askStream(
     h.onError(`Can't reach the API at ${API_URL}. Is it running? (make api)`);
     return;
   }
+  if (r.status === 401) {
+    h.onError("Your access code wasn't accepted. Reload the page to enter it again.");
+    return;
+  }
+  if (r.status === 429) {
+    h.onError(await detail(r)); // the daily limit message from the API
+    return;
+  }
   if (!r.ok || !r.body) {
-    const detail = await r.text().catch(() => "");
-    h.onError(`API error ${r.status}${detail ? `: ${detail.slice(0, 300)}` : ""}`);
+    const d = await detail(r);
+    h.onError(`API error ${r.status}${d ? `: ${d.slice(0, 300)}` : ""}`);
     return;
   }
 

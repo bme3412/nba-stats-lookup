@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -33,7 +34,8 @@ CURRENT_SEASON = "2026-27"
 ALL_SEASONS = HIST_SEASONS + CDN_SEASONS + [CURRENT_SEASON]
 SEASON_TYPES = ["Regular Season", "Playoffs"]
 PARQUET = ROOT / "data" / "parquet"
-DB_PATH = ROOT / "data" / "warehouse.duckdb"
+# NBA_DB_PATH: where the warehouse lives (the deployed API mounts it at /data).
+DB_PATH = Path(os.environ.get("NBA_DB_PATH") or ROOT / "data" / "warehouse.duckdb")
 OVERRIDES = ROOT / "overrides"
 REPORTS = ROOT / "reports"
 

@@ -1,6 +1,14 @@
-"""FastAPI backend for the NBA stats UI. Personal use: binds to 127.0.0.1, no auth.
+"""FastAPI backend for the NBA stats UI.
 
     uv run uvicorn src.api.server:app --host 127.0.0.1 --port 8000     (or: make api)
+
+Locally there is no gate. Deployed (deploy/), ACCESS_CODES turns on access codes: every
+endpoint but /api/health needs an X-Access-Code header, and questions are capped per code
+and per day (src/api/access.py). CORS_ORIGINS lists extra browser origins (comma-separated;
+not needed when the UI is served from the same origin, as in deploy/).
+
+GET  /api/health        liveness, no code needed
+GET  /api/access        who the code belongs to and questions left today
 
 GET  /api/meta          coverage, current season, metrics, teams
 GET  /api/entities?q=&kind=team|player
@@ -25,24 +33,57 @@ import uuid
 
 from typing import Literal
 
+import os
+
 import anthropic
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from src.agent.agent import Agent
 from src.agent.guard import connect
+from src.api.access import Access, AccessDenied, LimitReached
 from src.etl.load import CURRENT_SEASON
 from src.metrics.registry import load_metrics
 
 app = FastAPI(title="NBA stats agent")
+_origins = ["http://localhost:3000", "http://127.0.0.1:3000"] + [
+    o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=_origins,
     allow_methods=["GET", "POST"],
-    allow_headers=["content-type"],
+    allow_headers=["content-type", "x-access-code"],
 )
+
+ACCESS = Access.from_env()
+
+
+def who(x_access_code: str | None = Header(default=None)) -> str:
+    """The caller's name from their access code (401 if wrong; 'local' with no codes set)."""
+    try:
+        return ACCESS.identify(x_access_code)
+    except AccessDenied as e:
+        raise HTTPException(401, str(e)) from None
+
+
+def charge(name: str, question: str) -> None:
+    """Count a question before any work (429 when a daily cap is used up)."""
+    try:
+        ACCESS.charge(name, question)
+    except LimitReached as e:
+        raise HTTPException(429, str(e)) from None
+
+
+@app.get("/api/health")
+def health() -> dict:
+    return {"ok": True}
+
+
+@app.get("/api/access")
+def access(name: str = Depends(who)) -> dict:
+    return {"required": ACCESS.enabled, **ACCESS.status(name)}
 
 SESSION_TTL_S = 6 * 3600
 MAX_SESSIONS = 50
@@ -92,7 +133,7 @@ class ResetRequest(BaseModel):
     session_id: str
 
 
-@app.get("/api/meta")
+@app.get("/api/meta", dependencies=[Depends(who)])
 def meta() -> dict:
     con = connect()
     try:
@@ -161,7 +202,7 @@ def search_entities(con, q: str, kind: str | None = None, limit: int | None = No
     return [{"kind": k, "id": i, "name": n, "detail": d} for k, i, n, d in rows]
 
 
-@app.get("/api/entities")
+@app.get("/api/entities", dependencies=[Depends(who)])
 def entities(q: str = Query("", max_length=40),
              kind: Literal["team", "player"] | None = None) -> list[dict]:
     con = connect()
@@ -172,7 +213,8 @@ def entities(q: str = Query("", max_length=40),
 
 
 @app.post("/api/ask")
-def ask(req: AskRequest) -> dict:
+def ask(req: AskRequest, name: str = Depends(who)) -> dict:
+    charge(name, req.question)
     sid, s = get_session(req.session_id)
     with s.lock:
         try:
@@ -191,7 +233,8 @@ def _sse(event: str, data: dict) -> str:
 
 
 @app.post("/api/ask/stream")
-def ask_stream(req: AskRequest) -> StreamingResponse:
+def ask_stream(req: AskRequest, name: str = Depends(who)) -> StreamingResponse:
+    charge(name, req.question)
     sid, s = get_session(req.session_id)
     q: queue.Queue = queue.Queue()
 
@@ -226,7 +269,7 @@ def ask_stream(req: AskRequest) -> StreamingResponse:
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-@app.post("/api/session/reset")
+@app.post("/api/session/reset", dependencies=[Depends(who)])
 def reset(req: ResetRequest) -> dict:
     with _sessions_lock:
         s = _sessions.pop(req.session_id, None)

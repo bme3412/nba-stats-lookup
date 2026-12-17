@@ -1,0 +1,72 @@
+# Deploying Beyond the Box (Hetzner, one server)
+
+One small server runs three containers: **Caddy** (HTTPS, routing), **web** (Next.js) and
+**api** (FastAPI + the Claude agent). The warehouse is built on your Mac and uploaded; the
+server never calls stats.nba.com.
+
+```
+browser ──HTTPS──> caddy ──/api/*──> api (reads data/warehouse.duckdb, calls Claude)
+                         └─ else ──> web
+```
+
+Access is by personal code (`ACCESS_CODES`), with 30 questions per code per day and 100 per day
+overall (`DAILY_LIMIT_*`). Every question is logged to `state/usage.jsonl`.
+
+## 1. Create the server (Hetzner Cloud console)
+
+- **Type:** a shared-vCPU server with **8 GB RAM** (DuckDB over 7.3M possessions); 4 GB works for
+  light use. Location: whichever is closest to you.
+- **Image:** Ubuntu 24.04. **SSH key:** add yours (no password login).
+- **Firewall:** allow inbound TCP 22, 80, 443 only.
+- Note the server's **IPv4 address**, e.g. `203.0.113.5`.
+
+## 2. Install Docker and get the code (on the server)
+
+```bash
+ssh root@203.0.113.5
+curl -fsSL https://get.docker.com | sh
+git clone https://github.com/bme3412/nba-stats-lookup.git /opt/nba-stats
+cd /opt/nba-stats/deploy
+cp .env.example .env && nano .env
+```
+
+In `.env`:
+
+- `SITE_ADDRESS`: no domain yet, so use the IP with dashes plus `.sslip.io`
+  (`203-0-113-5.sslip.io`). It resolves to the server, and Caddy gets a real HTTPS certificate
+  for it. With a domain later, point it at the IP and put the domain here.
+- `ANTHROPIC_API_KEY`: a **separate key** for this app. In the Anthropic Console, give it a
+  monthly spend limit as a backstop to the daily caps.
+- `ACCESS_CODES`: `name:code` pairs. Make codes with `openssl rand -hex 12`. One per person, so
+  you can see usage and revoke a code by deleting it.
+
+## 3. Upload the warehouse (on your Mac)
+
+```bash
+make deploy-data HOST=root@203.0.113.5
+```
+
+This copies `data/warehouse.duckdb` (about 725 MB, compressed in transit) and restarts the API.
+
+## 4. Start it (on the server)
+
+```bash
+cd /opt/nba-stats/deploy
+docker compose up -d --build
+docker compose ps            # api should become "healthy"
+```
+
+Open `https://203-0-113-5.sslip.io`, enter your code, ask a question.
+
+## Updating
+
+- **Data** (nightly or whenever): on your Mac, `make publish HOST=root@203.0.113.5` runs the
+  nightly update and uploads the result.
+- **Code:** on the server, `cd /opt/nba-stats && git pull && cd deploy && docker compose up -d --build`.
+- **Codes or caps:** edit `deploy/.env`, then `docker compose up -d api`.
+
+## Checking on it
+
+- Usage today: `tail -n 50 /opt/nba-stats/deploy/state/usage.jsonl`
+- Logs: `docker compose logs --tail 100 api`
+- Health: `curl https://203-0-113-5.sslip.io/api/health`

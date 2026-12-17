@@ -621,6 +621,70 @@
   color: var(--accent);
 }
 
+/* ---------- access code gate ---------- */
+
+.gate {
+  padding: 72px 0;
+  max-width: 460px;
+}
+
+.gateTitle {
+  font-family: var(--font-display-stack);
+  font-weight: 700;
+  font-size: 40px;
+  line-height: 1;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.gateText {
+  color: var(--ink-soft);
+  margin-bottom: 24px;
+}
+
+.gateForm {
+  display: flex;
+  gap: 10px;
+}
+
+.gateForm input {
+  flex: 1;
+  height: 50px;
+  background: var(--paper-raised);
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  padding: 0 14px;
+  font-family: var(--font-mono-stack);
+  font-size: 16px;
+}
+
+.gateForm button {
+  height: 50px;
+  min-width: 96px;
+  font-family: var(--font-display-stack);
+  font-weight: 700;
+  font-size: 19px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: var(--accent);
+  color: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+}
+
+.gateForm button:disabled {
+  background: var(--rule);
+  color: var(--muted);
+  cursor: default;
+}
+
+.gateError {
+  margin-top: 12px;
+  font-family: var(--font-mono-stack);
+  font-size: 13px;
+  color: var(--error);
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

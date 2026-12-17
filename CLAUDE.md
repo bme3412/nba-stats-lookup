@@ -1,7 +1,9 @@
 # NBA stats query engine
 
-Personal tool: ask NBA questions in plain English, Claude answers with SQL against a local
-possession-level DuckDB warehouse. Personal use only: no auth, no public hosting.
+Ask NBA questions in plain English; Claude answers with SQL against a possession-level DuckDB
+warehouse. Shared by invitation (decided 2026-12-17): deployed on one Hetzner server with
+personal access codes and daily question caps (deploy/). Not open to the public: every
+question spends the owner's Anthropic key.
 
 Work phase by phase. Stop for the user's review at the end of each phase.
 
@@ -210,6 +212,18 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
   thing, such as this season vs last or on vs off), the table, metric definitions and caveats,
   and the SQL. `/how-it-works` explains the pipeline (Mermaid diagram).
   This Next.js version differs from older ones: read `web/node_modules/next/dist/docs/` first.
+
+## Deployment (deploy/)
+- One Hetzner server, Docker Compose: Caddy (HTTPS, `/api/*` to the API unbuffered for SSE,
+  the rest to the UI), `api` (deploy/Dockerfile.api), `web` (Next.js standalone build,
+  deploy/Dockerfile.web). No domain yet: `SITE_ADDRESS=<ip-with-dashes>.sslip.io`.
+- Access (`src/api/access.py`): `ACCESS_CODES` (name:code pairs) gates every endpoint except
+  `/api/health`; caps of 30 questions per code and 100 per day overall (US Eastern days),
+  counted before the agent runs; `USAGE_LOG` keeps the counts across restarts. No codes set
+  (local): no gate.
+- Data is built on the Mac (stats.nba.com may block cloud servers) and uploaded with
+  `make deploy-data HOST=...` / `make publish HOST=...` (nightly + upload); the API restarts
+  to pick it up. Runbook: deploy/README.md. Secrets live only in deploy/.env on the server.
 
 ## Layout
 - `src/etl/`: `download.py` (nba_data bulk), `nba_api_client.py` (cached/paced nba_api),

@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // deploy/: a self-contained server.js for the Docker image
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
 };
