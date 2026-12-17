@@ -45,6 +45,27 @@ CREATE OR REPLACE TABLE team_box (       -- official team box scores (validation
     PRIMARY KEY (game_id, team)
 );
 
+CREATE OR REPLACE TABLE player_box (     -- official player box scores (LeagueGameLog, player mode)
+    game_id       VARCHAR NOT NULL,
+    season        VARCHAR NOT NULL,
+    season_type   VARCHAR NOT NULL,
+    game_date     DATE NOT NULL,
+    player_id     BIGINT NOT NULL,
+    player_name   VARCHAR NOT NULL,
+    team          VARCHAR NOT NULL,
+    opponent      VARCHAR NOT NULL,
+    is_home       BOOLEAN,
+    wl            VARCHAR,
+    minutes       INTEGER,
+    pts INTEGER, fgm INTEGER, fga INTEGER, fg3m INTEGER, fg3a INTEGER,
+    ftm INTEGER, fta INTEGER, oreb INTEGER, dreb INTEGER, reb INTEGER,
+    ast INTEGER, stl INTEGER, blk INTEGER, tov INTEGER, pf INTEGER,
+    plus_minus INTEGER,
+    double_double BOOLEAN NOT NULL,   -- 10+ in at least two of pts, reb, ast, stl, blk
+    triple_double BOOLEAN NOT NULL,   -- 10+ in at least three of them
+    PRIMARY KEY (game_id, player_id)
+);
+
 CREATE OR REPLACE TABLE possessions (
     game_id             VARCHAR NOT NULL,
     possession_num      INTEGER NOT NULL,  -- order within the game, from 1

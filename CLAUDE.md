@@ -79,6 +79,13 @@ Full rules: the docstring of `src/etl/parse_possessions.py`. Keep it and this se
 - **Current season (2026-27):** nba_api, pulled nightly. Cache every raw response to
   `data/raw/nba_api/<season>/`, sleep between requests, retry with backoff.
 - **Validation truth:** official team box scores (nba_api) in the `team_box` table.
+- **Player box scores:** official per-game player lines from LeagueGameLog in player mode (one
+  request per season and season type, cached like the team log) in the `player_box` table.
+  `double_double`/`triple_double` are computed at load time with the standard rule (10+ in
+  two/three of pts, reb, ast, stl, blk). Each build checks the players' totals against
+  `team_box` for every team-game (`player_box_team_mismatches` in build_stats.json, expected
+  empty): all stats must match exactly except turnovers, where the team total also includes
+  team turnovers, so players <= team.
 - **Raw file format:** nba_data files are kept as the published `.tar.xz` (read with
   `download.open_csv`); nba_api responses are cached as `.json.gz`. Never extract them in place.
 
@@ -122,7 +129,7 @@ the feed is provably wrong.
   (`fallbacks: "default"`) and prompt caching are on. Up to 12 tool rounds.
 - Guardrails: read-only DuckDB with external access off and settings locked; sqlglot allows
   only a single SELECT/WITH/UNION over the allowlisted tables (possessions, team_possessions,
-  games, teams, players, team_box), with no table functions or file paths; automatic
+  games, teams, players, team_box, player_box), with no table functions or file paths; automatic
   LIMIT 200; 20-second timeout via `interrupt()`.
 - Metric macros in run_sql (`{{offensive_rating}}`, `{{points:opponent:per_game}}`, ...) expand to
   metrics.yaml SQL verbatim. The answer lists the definitions and caveats of the macros its
@@ -136,11 +143,11 @@ the feed is provably wrong.
 - `src/api/server.py` (FastAPI, 127.0.0.1:8000 only, no auth): `GET /api/meta`, `POST /api/ask`,
   `POST /api/ask/stream` (SSE: `session`, `step`, `answer`, `error`), `POST /api/session/reset`.
   One `Agent` per session id (in memory, 6 h TTL, max 50), so follow-ups keep context.
-- `Agent.ask(q, on_event=...)` emits progress labels; the reply's last line
-  `Follow-ups: a | b | c` is split into `Answer.follow_ups`.
+- `Agent.ask(q, on_event=...)` emits progress labels.
 - `web/` (Next.js 16, App Router): one client page (`src/app/desk.tsx`) that calls the API directly
   (`NEXT_PUBLIC_API_URL`, default http://127.0.0.1:8000; CORS allows localhost:3000). It shows the
-  answer, the result table, metric definitions and caveats, the SQL, and follow-up buttons.
+  answer, a chart picked from the result table's shape (`src/app/chart.tsx`), the table, metric
+  definitions and caveats, and the SQL.
   This Next.js version differs from older ones: read `web/node_modules/next/dist/docs/` first.
 
 ## Layout

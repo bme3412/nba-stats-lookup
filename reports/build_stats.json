@@ -6,7 +6,9 @@
     "games_missing_pbp": [],
     "possessions": 258315,
     "resyncs": 255,
-    "lineup_problems": 0
+    "lineup_problems": 0,
+    "player_box_rows": 27931,
+    "player_box_team_mismatches": []
   },
   {
     "season": "2022-23",
@@ -15,7 +17,9 @@
     "games_missing_pbp": [],
     "possessions": 260735,
     "resyncs": 214,
-    "lineup_problems": 0
+    "lineup_problems": 0,
+    "player_box_rows": 27623,
+    "player_box_team_mismatches": []
   },
   {
     "season": "2023-24",
@@ -24,7 +28,9 @@
     "games_missing_pbp": [],
     "possessions": 257870,
     "resyncs": 215,
-    "lineup_problems": 0
+    "lineup_problems": 0,
+    "player_box_rows": 28086,
+    "player_box_team_mismatches": []
   },
   {
     "season": "2024-25",
@@ -33,7 +39,9 @@
     "games_missing_pbp": [],
     "possessions": 259944,
     "resyncs": 262,
-    "lineup_problems": 0
+    "lineup_problems": 0,
+    "player_box_rows": 28110,
+    "player_box_team_mismatches": []
   },
   {
     "season": "2025-26",
@@ -42,7 +50,9 @@
     "games_missing_pbp": [],
     "possessions": 262170,
     "resyncs": 307,
-    "lineup_problems": 0
+    "lineup_problems": 0,
+    "player_box_rows": 28572,
+    "player_box_team_mismatches": []
   },
   {
     "season": "2026-27",
@@ -51,6 +61,8 @@
     "games_missing_pbp": [],
     "possessions": 78284,
     "resyncs": 94,
-    "lineup_problems": 1
+    "lineup_problems": 1,
+    "player_box_rows": 8738,
+    "player_box_team_mismatches": []
   }
 ]

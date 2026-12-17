@@ -70,7 +70,7 @@ TABLE_NOTES = {
         "the possession, including after offensive rebounds. start_reason in made_fg, made_ft, "
         "def_rebound, turnover, period_start, other. period 5+ = overtime. lineup_off / "
         "lineup_def are sorted player_id lists; test with list_contains(lineup_off, id). "
-        "There is no per-player shot attribution: who took a shot is not stored. "
+        "Shots are not attributed to players here; player totals are in player_box. "
         "Scoreboard: off_score_start/def_score_start = offense/defense points so far in the "
         "game when the possession opens, off_score_end/def_score_end when it closes. Use them "
         "for score-state questions (leads, deficits, comebacks, score at the end of a period = "
@@ -84,6 +84,14 @@ TABLE_NOTES = {
         "Official team box score per game and team (pts, fgm, fga, fg3m, oreb, ast, stl, blk, "
         "tov, pf, plus_minus, wl). Use for wins/losses, records, and box-score stats "
         "not in possessions (assists, steals, blocks, fouls)."),
+    "player_box": (
+        "Official player box score per game and player (minutes, pts, fgm, fga, fg3m, fg3a, "
+        "ftm, fta, oreb, dreb, reb, ast, stl, blk, tov, pf, plus_minus, wl), with player_name "
+        "and team. double_double / triple_double are precomputed with the standard rule (10+ "
+        "in two / three of pts, reb, ast, stl, blk): count them, never re-derive them. Use "
+        "for player totals, averages (per game = avg over that player's rows), highs and "
+        "leaders. Players who were traded have rows under each team. Shooting splits by "
+        "zone (corner threes) and per-possession player stats are not available."),
     "teams": "30 teams: team (tricode), full_name, city, nickname.",
     "players": "player_id -> player_name, first/last season seen in the warehouse.",
 }

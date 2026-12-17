@@ -66,6 +66,60 @@ def team_box_frame(season: str) -> pd.DataFrame:
     return out.dropna(subset=["pts"]).reset_index(drop=True)
 
 
+BOX_STATS = ["PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "REB",
+             "AST", "STL", "BLK", "TOV", "PF", "PLUS_MINUS"]
+
+
+def player_box_frame(season: str, game_ids: set[str] | None = None) -> pd.DataFrame:
+    """Official player box scores (LeagueGameLog, player mode): one row per player per game.
+
+    double_double / triple_double use the standard definition: 10+ in at least two / three
+    of points, rebounds, assists, steals and blocks.
+    """
+    frames = []
+    for st in SEASON_TYPES:
+        d = api.game_log(season, st, current=season == CURRENT_SEASON, players=True)
+        rs = d["resultSets"][0]
+        frames.append(pd.DataFrame(rs["rowSet"], columns=rs["headers"]))
+    df = pd.concat(frames, ignore_index=True)
+    df = df[df.GAME_ID.str[:3].isin(["002", "004"])]
+    if game_ids is not None:
+        df = df[df.GAME_ID.isin(game_ids)]
+    df = df.dropna(subset=["PTS"])
+    out = pd.DataFrame({
+        "game_id": df.GAME_ID, "season": season,
+        "season_type": df.GAME_ID.map(season_type_of),
+        "game_date": pd.to_datetime(df.GAME_DATE).dt.date,
+        "player_id": df.PLAYER_ID.astype("int64"), "player_name": df.PLAYER_NAME,
+        "team": df.TEAM_ABBREVIATION.map(norm_team),
+        "opponent": df.MATCHUP.str.split(r" vs\. | @ ", regex=True).str[-1].map(norm_team),
+        "is_home": df.MATCHUP.str.contains(" vs. "), "wl": df.WL,
+        "minutes": df.MIN,
+    })
+    for c in BOX_STATS:
+        out[c.lower()] = df[c].astype("int64")
+    tens = sum((out[c] >= 10).astype(int) for c in ["pts", "reb", "ast", "stl", "blk"])
+    out["double_double"] = tens >= 2
+    out["triple_double"] = tens >= 3
+    return out.reset_index(drop=True)
+
+
+def player_box_check(pbox: pd.DataFrame, box: pd.DataFrame) -> pd.DataFrame:
+    """Team-games where the players' totals differ from the official team box.
+
+    Every stat must match exactly, except turnovers: the team's total also includes team
+    turnovers (shot clock, 8-second, ...) credited to no player, so players <= team.
+    """
+    cols = ["pts", "fgm", "fg3m", "ftm", "oreb", "dreb", "ast", "stl", "blk", "tov"]
+    s = pbox.groupby(["game_id", "team"])[cols].sum().reset_index()
+    m = box[["game_id", "team"] + cols].merge(s, on=["game_id", "team"], how="left",
+                                               suffixes=("", "_players"))
+    bad = pd.Series(False, index=m.index)
+    for c in cols:
+        bad |= (m[f"{c}_players"] > m[c]) if c == "tov" else (m[c] != m[f"{c}_players"])
+    return m[bad]
+
+
 def bulk_actions(season: str) -> dict[str, list[dict]]:
     games: dict[str, list[dict]] = {}
     for playoffs in (False, True):
@@ -203,9 +257,12 @@ def build_season(season: str, fetch_missing: bool = True) -> dict:
     games["pbp_source"] = games.game_id.map(source)
 
     players = player_rows(pbp, season)
+    pbox = player_box_frame(season, set(log_games))
+    pbox_bad = player_box_check(pbox, box)
 
     PARQUET.mkdir(parents=True, exist_ok=True)
     for name, df in [("possessions", pos), ("games", games), ("team_box", box),
+                     ("player_box", pbox),
                      ("players_seen", players),
                      ("pbp_raw_totals", pd.DataFrame(raw).assign(season=season))]:
         d = PARQUET / name
@@ -215,7 +272,9 @@ def build_season(season: str, fetch_missing: bool = True) -> dict:
     return {"season": season, "games_in_log": len(log_games), "games_parsed": len(pbp),
             "games_missing_pbp": sorted(set(log_games) - set(pbp)),
             "possessions": len(pos), "resyncs": sum(resyncs.values()),
-            "lineup_problems": len(lineup_problems)}
+            "lineup_problems": len(lineup_problems),
+            "player_box_rows": len(pbox),
+            "player_box_team_mismatches": sorted(pbox_bad.game_id.unique().tolist())}
 
 
 def home_from_pbp(actions: list[dict]) -> str | None:
@@ -259,6 +318,7 @@ def build_warehouse() -> None:
     pq = lambda name: f"read_parquet('{PARQUET / name}/*.parquet', union_by_name=true)"
     con.execute(f"INSERT INTO games SELECT * FROM {pq('games')} ORDER BY game_id")
     con.execute(f"INSERT INTO team_box BY NAME SELECT * FROM {pq('team_box')}")
+    con.execute(f"INSERT INTO player_box BY NAME SELECT * FROM {pq('player_box')}")
     con.execute(f"INSERT INTO possessions BY NAME SELECT * FROM {pq('possessions')} "
                 "ORDER BY game_id, possession_num")
 

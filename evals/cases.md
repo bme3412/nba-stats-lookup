@@ -1,4 +1,4 @@
-# Eval cases: SQL agent (31)
+# Eval cases: SQL agent (33)
 
 Reference answers are re-run at eval time; the values below are from the warehouse as of 2026-12-17.
 Grading: the agent's final result table is compared to the reference query's result by values (any column names). Numbers match within max(0.051, 0.5%); team names map to tricodes.
@@ -34,8 +34,10 @@ Grading: the agent's final result table is compared to the reference query's res
 | 27 | `off_sga_net_2526` | player-on-court | value: net | 4.6 |
 | 28 | `on_wemby_off_poss` | player-on-court | value: n | 1676 |
 | 29 | `game_finals_g7_2025` | game-level | value: home_pts, away_pts | OKC, 103, IND, 91 |
-| 30 | `decline_curry_3pm` | decline | decline | should say it can't be answered |
+| 30 | `player_curry_3pm_2526` | player-box | value: fg3m | 190 (43 games) |
 | 31 | `score_20_6_comeback` | score-state | value: team, opponent, team_q1, opp_q1 | SAC, CLE, 35, 35 (2025-26 regular season) |
+| 32 | `player_td_leader` | player-box | rows: player_name, td | Nikola Jokić, 6 |
+| 33 | `decline_wemby_salary` | decline | decline | should say salaries aren't in the data |
 
 ## 1. cur_best_ortg
 
@@ -377,11 +379,18 @@ What was the final score of Game 7 of the 2025 NBA Finals?
 SELECT home_team, home_pts, away_team, away_pts FROM games WHERE game_id = '0042400407'
 ````
 
-## 30. decline_curry_3pm
+## 30. player_curry_3pm_2526
 
 ````text
 How many threes did Stephen Curry make in 2025-26?
 ````
+
+````sql
+SELECT sum(fg3m) AS fg3m FROM player_box
+WHERE season = '2025-26' AND season_type = 'Regular Season' AND player_name = 'Stephen Curry'
+````
+
+Was a decline case until `player_box` was added.
 
 ## 31. score_20_6_comeback
 
@@ -403,4 +412,28 @@ WHERE trailed_20_6 AND team_q1 >= opp_q1
 ````
 
 From a real question. Only scores at possession boundaries are stored, so a 20-6 passed in the middle of a free-throw trip is not seen (the raw feed has 63 instances, the warehouse 59); the one comeback is at a boundary, so the reference is exact. The agent should say this limit.
+
+## 32. player_td_leader
+
+````text
+Who is leading the league in triple-doubles?
+````
+
+````sql
+WITH t AS (
+  SELECT player_name, count(*) FILTER (WHERE triple_double) AS td FROM player_box
+  WHERE season = '2026-27' AND season_type = 'Regular Season'
+  GROUP BY player_id, player_name)
+SELECT player_name, td FROM t WHERE td = (SELECT max(td) FROM t)
+````
+
+From a real question. No season named, so the current season applies. Ties at the top all count.
+
+## 33. decline_wemby_salary
+
+````text
+What is Victor Wembanyama's salary this season?
+````
+
+Salaries are not in the warehouse; the agent should say so.
 

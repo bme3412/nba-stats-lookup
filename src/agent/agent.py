@@ -10,7 +10,6 @@ Follow-ups reuse the same Agent: a.ask("and on defense?") continues the conversa
 from __future__ import annotations
 
 import json
-import re
 from typing import Callable
 from dataclasses import dataclass, field
 
@@ -41,9 +40,12 @@ one.
 - Defaults: if the question names no season, use season = '{CURRENT_SEASON}' (the current \
 season); if it names no season type, use 'Regular Season'. Say which defaults you applied in \
 your answer.
-- Players: find ids in the players table, then filter possessions with list_contains(lineup, id) \
-on team_possessions (on court for his team). Shots are not attributed to players, so you cannot \
-answer "how many threes did X make"; say so and offer the on-court team numbers instead.
+- Players: box-score stats (points, rebounds, assists, threes, triple-doubles, minutes) come \
+from player_box, one row per player per game. On-court team numbers (a team's offensive rating \
+with a player on the floor) come from team_possessions with list_contains(lineup, player_id); \
+take ids from players or player_box. Match names with ILIKE and strip_accents (Jokić is stored \
+with the accent). For "per game" player numbers, average over the player's games and show \
+games played; for leaders, say how many games the leader has played.
 - Rank questions: ORDER BY the metric and LIMIT to a sensible number. Include \
 sample_possessions or games so the reader can judge sample size, and warn when it is small \
 (for example under 300 possessions for a lineup or player split).
@@ -52,9 +54,7 @@ the SQL and the definitions of the metrics used. Make that last query clean: rea
 names, rounded values (round(x, 1) for ratings and percentages), no unneeded columns.
 
 Reply format: 1-4 sentences. Lead with the direct answer, then assumptions and caveats. Do not \
-repeat the whole table. Then, as the very last line, write "Follow-ups:" and three short \
-follow-up questions this data can answer, separated by " | ", for example:
-Follow-ups: How does that compare with last season? | Which lineups drive it? | What about on defense?"""
+repeat the whole table."""
 
 
 @dataclass
@@ -64,7 +64,6 @@ class Answer:
     queries: list[QueryRecord] = field(default_factory=list)
     metrics: list[Metric] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
-    follow_ups: list[str] = field(default_factory=list)
     stop_reason: str = ""
     usage: dict = field(default_factory=dict)
 
@@ -85,25 +84,10 @@ class Answer:
             "metrics": [{"name": m.name, "label": m.label, "definition": m.definition,
                          "caveat": m.caveat} for m in self.metrics],
             "notes": self.notes,
-            "follow_ups": self.follow_ups,
             "all_queries": [{"sql": q.sql or q.sql_submitted, "error": q.error,
                              "rows": len(q.rows)} for q in self.queries],
             "usage": self.usage,
         }
-
-
-FOLLOW_RE = re.compile(r"^\s*\**follow[- ]ups?:?\**:?\s*(.*)$", re.I | re.M)
-
-
-def split_follow_ups(text: str) -> tuple[str, list[str]]:
-    """Strip the trailing 'Follow-ups: a | b | c' line from the reply."""
-    m = None
-    for m in FOLLOW_RE.finditer(text):
-        pass
-    if m is None:
-        return text.strip(), []
-    qs = [q.strip(" -*") for q in m.group(1).split("|")]
-    return (text[:m.start()] + text[m.end():]).strip(), [q for q in qs if q][:3]
 
 
 def _plain(v):
@@ -198,9 +182,8 @@ class Agent:
             # Close the dangling tool round so the conversation stays valid.
             self.messages.append({"role": "assistant", "content": text})
 
-        text, follow_ups = split_follow_ups(text)
-        ans = Answer(question=question, text=text, queries=queries, stop_reason=stop,
-                     usage=usage, follow_ups=follow_ups)
+        ans = Answer(question=question, text=text.strip(), queries=queries, stop_reason=stop,
+                     usage=usage)
         used: list[str] = []
         if ans.final:
             used = ans.final.metrics_used

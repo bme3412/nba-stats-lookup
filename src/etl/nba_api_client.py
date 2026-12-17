@@ -53,17 +53,20 @@ def cached(path: Path, fn: Callable[[], dict], refresh: bool = False,
     return data
 
 
-def game_log(season: str, season_type: str, current: bool) -> dict:
-    """Team game log (one row per team per game). Current season: one snapshot per day."""
+def game_log(season: str, season_type: str, current: bool, players: bool = False) -> dict:
+    """League game log: one row per team per game, or per player per game with players=True.
+
+    Current season: one snapshot per day.
+    """
     from nba_api.stats.endpoints import leaguegamelog
 
-    slug = season_type.lower().replace(" ", "_")
+    slug = ("player_" if players else "") + season_type.lower().replace(" ", "_")
     name = f"leaguegamelog_{slug}" + (f"_{date.today():%Y%m%d}" if current else "") + ".json"
     return cached(
         API_DIR / season / name,
         lambda: leaguegamelog.LeagueGameLog(
             season=season, season_type_all_star=season_type,
-            player_or_team_abbreviation="T", timeout=60).get_dict(),
+            player_or_team_abbreviation="P" if players else "T", timeout=60).get_dict(),
     )
 
 

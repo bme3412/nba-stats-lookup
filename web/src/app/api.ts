@@ -14,7 +14,6 @@ export type Answer = {
   sql: string | null;
   metrics: MetricDef[];
   notes: string[];
-  follow_ups: string[];
   all_queries: { sql: string; error: string | null; rows: number }[];
   usage: Record<string, number>;
 };

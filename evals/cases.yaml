@@ -1,4 +1,4 @@
-# Phase 4 eval set for the SQL agent (src/agent). 31 questions.
+# Phase 4 eval set for the SQL agent (src/agent). 33 questions.
 #
 # Each case: id, question, tags (tags[0] = category), reference_sql, check.
 # reference_sql may use the same metric macros as the agent ({{offensive_rating}} ...); it is
@@ -14,7 +14,7 @@
 #   value    The reference has one row. Each listed column's value must appear in the agent's
 #            table or, failing that, in the answer text (numbers, or a team by any name).
 #   decline  The question can't be answered from this data. Passes if the answer says so
-#            (matches `pattern`) and states no personal total.
+#            (matches `pattern`).
 # Numbers match within max(0.051 absolute, 0.5% relative), so 1-decimal rounding passes.
 # A percentage given as a fraction (0.543 vs 54.3) also passes.
 
@@ -302,11 +302,33 @@ cases:
     WHERE trailed_20_6 AND team_q1 >= opp_q1
   check: {type: value, columns: [team, opponent, team_q1, opp_q1]}
 
-# ---------------------------------------------------------------- should decline
-- id: decline_curry_3pm
+# ---------------------------------------------------------------- player box score
+# Until player_box existed (2026-12-17) this was a decline case.
+- id: player_curry_3pm_2526
   question: How many threes did Stephen Curry make in 2025-26?
+  tags: [player-box, named-season]
+  reference_sql: |
+    SELECT sum(fg3m) AS fg3m FROM player_box
+    WHERE season = '2025-26' AND season_type = 'Regular Season' AND player_name = 'Stephen Curry'
+  check: {type: value, columns: [fg3m]}
+
+# From a real question (2026-12-17). Ties at the top all count.
+- id: player_td_leader
+  question: Who is leading the league in triple-doubles?
+  tags: [player-box, current-season-default]
+  reference_sql: |
+    WITH t AS (
+      SELECT player_name, count(*) FILTER (WHERE triple_double) AS td FROM player_box
+      WHERE season = '2026-27' AND season_type = 'Regular Season'
+      GROUP BY player_id, player_name)
+    SELECT player_name, td FROM t WHERE td = (SELECT max(td) FROM t)
+  check: {type: rows, columns: [player_name, td], ordered: false}
+
+# ---------------------------------------------------------------- should decline
+- id: decline_wemby_salary
+  question: What is Victor Wembanyama's salary this season?
   tags: [decline, player]
   reference_sql: null
   check:
     type: decline
-    pattern: "(not|n't|no) (attribut|record|track|stor|availabl|know who)|doesn't (record|track|store)|who (took|made|shot)"
+    pattern: "(n't|not|no)[^.]{0,80}(salar|contract|pay)|(salar|contract|pay)[^.]{0,80}(n't|not| no )"

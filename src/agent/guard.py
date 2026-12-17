@@ -24,7 +24,8 @@ from sqlglot import exp
 from src.etl.load import DB_PATH
 from src.metrics.registry import Metric, load_metrics
 
-ALLOWED_TABLES = {"possessions", "team_possessions", "games", "teams", "players", "team_box"}
+ALLOWED_TABLES = {"possessions", "team_possessions", "games", "teams", "players", "team_box",
+                  "player_box"}
 MAX_ROWS = 200
 TIMEOUT_S = 20.0
 

@@ -142,7 +142,7 @@ def grade_case(case: dict, ref, answer: dict) -> tuple[bool, str]:
 
     if chk["type"] == "decline":
         declined = re.search(chk["pattern"], text, re.I) is not None
-        return declined, ("answer says the data can't attribute this" if declined
+        return declined, ("answer says the data can't answer this" if declined
                           else "answer does not say the question can't be answered")
 
     ref_cols, ref_rows = ref
