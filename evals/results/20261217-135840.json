@@ -1,0 +1,3122 @@
+{
+  "summary": {
+    "run_at": "2026-12-17T13:58:40",
+    "model": "claude-opus-5-5",
+    "passed": 41,
+    "total": 41,
+    "pass_rate": 100.0,
+    "by_category": {
+      "current-season-default": "6/6",
+      "named-season": "6/6",
+      "playoffs": "3/3",
+      "opponent": "2/2",
+      "league-trend": "3/3",
+      "box-score": "3/3",
+      "possession-structure": "2/2",
+      "player-on-court": "3/3",
+      "game-level": "1/1",
+      "score-state": "1/1",
+      "player-box": "2/2",
+      "plays": "1/1",
+      "history": "6/6",
+      "decline": "2/2"
+    },
+    "tokens": {
+      "input_tokens": 352,
+      "cache_read_input_tokens": 812227,
+      "cache_creation_input_tokens": 400448,
+      "output_tokens": 22213
+    },
+    "median_seconds": 8.2
+  },
+  "results": [
+    {
+      "id": "cur_best_ortg",
+      "category": "current-season-default",
+      "question": "Which team has the best offensive rating?",
+      "reference": {
+        "columns": [
+          "team",
+          "ortg"
+        ],
+        "rows": [
+          [
+            "HOU",
+            121.04863221884499
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'ortg': 'offensive_rating'}",
+      "answer": "The Houston Rockets have the best offensive rating this season. They score 121.0 points per 100 possessions over 27 games (2,632 possessions), which is well ahead of everyone else. Next are a tight group: San Antonio (117.6), Memphis (117.5), the Lakers (117.4) and Miami (117.3).\n\nYou didn't name a season, so I used the current one (2026-27, regular season), with games through December 16. It's still early, so these numbers can move a lot. Offensive rating here counts actual possessions rather than the box-score estimate, so it may differ slightly from figures on other sites.",
+      "columns": [
+        "team",
+        "games",
+        "offensive_rating",
+        "possessions"
+      ],
+      "rows": [
+        [
+          "HOU",
+          27,
+          121.0,
+          2632
+        ],
+        [
+          "SAS",
+          28,
+          117.6,
+          2780
+        ],
+        [
+          "MEM",
+          28,
+          117.5,
+          2769
+        ],
+        [
+          "LAL",
+          26,
+          117.4,
+          2598
+        ],
+        [
+          "MIA",
+          26,
+          117.3,
+          2626
+        ],
+        [
+          "BOS",
+          27,
+          116.2,
+          2616
+        ],
+        [
+          "DEN",
+          24,
+          116.1,
+          2387
+        ],
+        [
+          "CLE",
+          27,
+          115.6,
+          2694
+        ],
+        [
+          "MIN",
+          28,
+          115.5,
+          2814
+        ],
+        [
+          "PHX",
+          26,
+          115.0,
+          2552
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  COUNT(DISTINCT game_id) AS games,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS offensive_rating,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS possessions\nFROM team_possessions\nWHERE\n  season = '2026-27' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  offensive_rating DESC\nLIMIT 10",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 495,
+        "cache_read_input_tokens": 25632,
+        "cache_creation_input_tokens": 417
+      },
+      "seconds": 11.9
+    },
+    {
+      "id": "cur_top5_defense",
+      "category": "current-season-default",
+      "question": "Rank the five best defenses by defensive rating.",
+      "reference": {
+        "columns": [
+          "team",
+          "drtg"
+        ],
+        "rows": [
+          [
+            "BOS",
+            106.98656429942419
+          ],
+          [
+            "MIN",
+            106.98829372117773
+          ],
+          [
+            "SAS",
+            107.03770197486536
+          ],
+          [
+            "DET",
+            109.33070866141732
+          ],
+          [
+            "ATL",
+            110.43717999212288
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'Team', 'drtg': 'Def Rtg'}",
+      "answer": "The top three defenses are basically tied: Boston, Minnesota and San Antonio have each allowed about 107.0 points per 100 possessions. Boston and Minnesota match even to two decimals (106.99), with San Antonio just behind at 107.04. Detroit is fourth at 109.3 and Atlanta fifth at 110.4.\n\nI used the current 2026-27 regular season because you didn't name a season or season type. That season is about two months old (25–28 games per team), so the order could still change, especially at the top, where the gap is a few hundredths of a point.",
+      "columns": [
+        "Rank",
+        "Team",
+        "Games",
+        "Def Rtg",
+        "Def Possessions"
+      ],
+      "rows": [
+        [
+          1,
+          "BOS",
+          27,
+          106.99,
+          2605
+        ],
+        [
+          2,
+          "MIN",
+          28,
+          106.99,
+          2819
+        ],
+        [
+          3,
+          "SAS",
+          28,
+          107.04,
+          2785
+        ],
+        [
+          4,
+          "DET",
+          26,
+          109.33,
+          2540
+        ],
+        [
+          5,
+          "ATL",
+          25,
+          110.44,
+          2539
+        ]
+      ],
+      "sql": "SELECT\n  ROW_NUMBER() OVER (\n    ORDER BY (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'defense'), 0)\n    )\n  ) AS \"Rank\",\n  team AS \"Team\",\n  COUNT(DISTINCT game_id) AS \"Games\",\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'defense'), 0)\n    ),\n    2\n  ) AS \"Def Rtg\",\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'defense')\n  ) AS \"Def Possessions\"\nFROM team_possessions\nWHERE\n  season = '2026-27' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  (\n    100.0 * SUM(points) FILTER(WHERE\n      side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n      side = 'defense'), 0)\n  ) ASC\nLIMIT 5",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 763,
+        "cache_read_input_tokens": 25996,
+        "cache_creation_input_tokens": 12494
+      },
+      "seconds": 11.7
+    },
+    {
+      "id": "cur_fastest_pace",
+      "category": "current-season-default",
+      "question": "Which team plays at the fastest pace?",
+      "reference": {
+        "columns": [
+          "team",
+          "pace"
+        ],
+        "rows": [
+          [
+            "ATL",
+            101.17842323651452
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'pace': 'pace'}",
+      "answer": "The Atlanta Hawks play the fastest, at 101.2 possessions per 48 minutes over 25 games. Chicago (100.9) and Utah (100.8) are close behind, and Miami and New Orleans are next at 100.6.\n\nSince you didn't name a season, I used the current 2026-27 regular season. It's still early (about 25–28 games per team), so with the top teams this close the order could easily change.\n\nPace here counts only each team's own possessions and adjusts for overtime. Sites that average both teams' possessions can differ by about 0.5. Atlanta also has the shortest average possession on offense, at 13.2 seconds.",
+      "columns": [
+        "team",
+        "games",
+        "pace",
+        "sec_per_possession"
+      ],
+      "rows": [
+        [
+          "ATL",
+          25,
+          101.2,
+          13.2
+        ],
+        [
+          "CHI",
+          26,
+          100.9,
+          14.0
+        ],
+        [
+          "UTA",
+          28,
+          100.8,
+          14.8
+        ],
+        [
+          "MIA",
+          26,
+          100.6,
+          13.5
+        ],
+        [
+          "NOP",
+          28,
+          100.6,
+          14.5
+        ],
+        [
+          "IND",
+          26,
+          100.5,
+          14.0
+        ],
+        [
+          "MIN",
+          28,
+          100.1,
+          14.4
+        ],
+        [
+          "POR",
+          26,
+          100.1,
+          14.1
+        ],
+        [
+          "MIL",
+          28,
+          99.8,
+          14.5
+        ],
+        [
+          "SAC",
+          25,
+          99.5,
+          14.5
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  COUNT(DISTINCT game_id) AS games,\n  ROUND(\n    (\n      2880.0 * COUNT(*) FILTER(WHERE\n        side = 'offense') / NULLIF(\n        2880 * COUNT(DISTINCT (game_id, team)) + 300 * COUNT(DISTINCT (game_id, team, period)) FILTER(WHERE\n          period > 4),\n        0\n      )\n    ),\n    1\n  ) AS pace,\n  ROUND((\n    AVG(seconds) FILTER(WHERE\n      side = 'offense')\n  ), 1) AS sec_per_possession\nFROM team_possessions\nWHERE\n  season = '2026-27' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  pace DESC\nLIMIT 10",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 488,
+        "cache_read_input_tokens": 13942,
+        "cache_creation_input_tokens": 12121
+      },
+      "seconds": 7.6
+    },
+    {
+      "id": "cur_sc3_leader",
+      "category": "current-season-default",
+      "question": "Who leads the league in second-chance threes per game?",
+      "reference": {
+        "columns": [
+          "team",
+          "sc3"
+        ],
+        "rows": [
+          [
+            "CHA",
+            2.32
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'sc3': 'second_chance_3pm_per_game'}",
+      "answer": "The Charlotte Hornets lead the league with **2.32 second-chance threes per game** (58 in 25 games). Orlando is next at 2.08, then Atlanta at 2.04. Golden State and Boston are tied at 2.00.\n\nI used the current season (2026-27) and the regular season, since you didn't name either. It's still early, only about 25–28 games per team, so these gaps are small. A second-chance three here means a made three on a possession that included an offensive rebound. This is a team stat; I didn't break it down by player.",
+      "columns": [
+        "team",
+        "games",
+        "second_chance_3pm_per_game",
+        "second_chance_3pm_total"
+      ],
+      "rows": [
+        [
+          "CHA",
+          25,
+          2.32,
+          58
+        ],
+        [
+          "ORL",
+          25,
+          2.08,
+          52
+        ],
+        [
+          "ATL",
+          25,
+          2.04,
+          51
+        ],
+        [
+          "GSW",
+          26,
+          2.0,
+          52
+        ],
+        [
+          "BOS",
+          27,
+          2.0,
+          54
+        ],
+        [
+          "MIN",
+          28,
+          1.75,
+          49
+        ],
+        [
+          "BKN",
+          26,
+          1.73,
+          45
+        ],
+        [
+          "NYK",
+          27,
+          1.7,
+          46
+        ],
+        [
+          "LAL",
+          26,
+          1.65,
+          43
+        ],
+        [
+          "MIL",
+          28,
+          1.54,
+          43
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  COUNT(DISTINCT game_id) AS games,\n  ROUND(\n    (\n      (\n        SUM(fg3m) FILTER(WHERE\n          side = 'offense' AND had_off_rebound)\n      ) * 1.0 / NULLIF(COUNT(DISTINCT (game_id, team)), 0)\n    ),\n    2\n  ) AS second_chance_3pm_per_game,\n  (\n    SUM(fg3m) FILTER(WHERE\n      side = 'offense' AND had_off_rebound)\n  ) AS second_chance_3pm_total\nFROM team_possessions\nWHERE\n  season = '2026-27' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  second_chance_3pm_per_game DESC\nLIMIT 10",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 518,
+        "cache_read_input_tokens": 13948,
+        "cache_creation_input_tokens": 12193
+      },
+      "seconds": 9.2
+    },
+    {
+      "id": "cur_top5_oreb",
+      "category": "current-season-default",
+      "question": "Which five teams have the highest offensive rebound percentage?",
+      "reference": {
+        "columns": [
+          "team",
+          "oreb_pct"
+        ],
+        "rows": [
+          [
+            "CHA",
+            37.878787878787875
+          ],
+          [
+            "HOU",
+            35.3125
+          ],
+          [
+            "MEM",
+            34.8014440433213
+          ],
+          [
+            "TOR",
+            34.61254612546126
+          ],
+          [
+            "POR",
+            34.416543574593796
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'oreb_pct': 'oreb_pct'}",
+      "answer": "The top five teams in offensive rebound percentage are Charlotte (37.9%), Houston (35.3%), Memphis (34.8%), Toronto (34.6%) and Portland (34.4%). Charlotte leads the next team by more than 2.5 points.\n\nYou didn't name a season, so I used the current 2026-27 regular season, which runs through Dec. 16. That's about 25–28 games per team, so the order could still change. This measure counts team rebounds as well as player rebounds, so the numbers come out a few points higher than the offensive rebound percentage on NBA.com.",
+      "columns": [
+        "team",
+        "oreb_pct",
+        "games",
+        "possessions"
+      ],
+      "rows": [
+        [
+          "CHA",
+          37.9,
+          25,
+          2369
+        ],
+        [
+          "HOU",
+          35.3,
+          27,
+          2632
+        ],
+        [
+          "MEM",
+          34.8,
+          28,
+          2769
+        ],
+        [
+          "TOR",
+          34.6,
+          26,
+          2543
+        ],
+        [
+          "POR",
+          34.4,
+          26,
+          2602
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  ROUND(\n    (\n      100.0 * SUM(n_off_rebounds) FILTER(WHERE\n        side = 'offense') / NULLIF(\n        SUM(n_off_rebounds) FILTER(WHERE\n          side = 'offense') + COUNT(*) FILTER(WHERE\n          side = 'offense' AND end_reason = 'def_rebound'),\n        0\n      )\n    ),\n    1\n  ) AS oreb_pct,\n  COUNT(DISTINCT game_id) AS games,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS possessions\nFROM team_possessions\nWHERE\n  season = '2026-27' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  (\n    100.0 * SUM(n_off_rebounds) FILTER(WHERE\n      side = 'offense') / NULLIF(\n      SUM(n_off_rebounds) FILTER(WHERE\n        side = 'offense') + COUNT(*) FILTER(WHERE\n        side = 'offense' AND end_reason = 'def_rebound'),\n      0\n    )\n  ) DESC\nLIMIT 5",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 710,
+        "cache_read_input_tokens": 25992,
+        "cache_creation_input_tokens": 12413
+      },
+      "seconds": 10.6
+    },
+    {
+      "id": "cur_league_efg",
+      "category": "current-season-default",
+      "question": "What's the league-average effective field goal percentage?",
+      "reference": {
+        "columns": [
+          "efg"
+        ],
+        "rows": [
+          [
+            53.70806995212127
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "So far this season, the league-average effective field goal percentage is **53.7%**. That comes from 395 games and about 78,300 offensive possessions.\n\nYou didn't name a season or game type, so I used the current season (2026-27) and the regular season only. The season is still early, with games through December 16, so this number will shift. Since 2025-26, end-of-period heaves don't count as shot attempts, so this figure runs slightly higher than it would have under the old scoring rule.",
+      "columns": [
+        "season",
+        "season_type",
+        "efg_pct",
+        "games",
+        "possessions"
+      ],
+      "rows": [
+        [
+          "2026-27",
+          "Regular Season",
+          53.7,
+          395,
+          78284
+        ]
+      ],
+      "sql": "SELECT\n  season,\n  season_type,\n  ROUND(\n    (\n      100.0 * (\n        SUM(fg2m + fg3m) FILTER(WHERE\n          side = 'offense') + 0.5 * SUM(fg3m) FILTER(WHERE\n          side = 'offense')\n      ) / NULLIF(SUM(fg2a + fg3a) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS efg_pct,\n  COUNT(DISTINCT game_id) AS games,\n  COUNT(*) AS possessions\nFROM team_possessions\nWHERE\n  side = 'offense' AND season = '2026-27' AND season_type = 'Regular Season'\nGROUP BY\n  season,\n  season_type\nLIMIT 200",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 609,
+        "cache_read_input_tokens": 25898,
+        "cache_creation_input_tokens": 12253
+      },
+      "seconds": 8.2
+    },
+    {
+      "id": "s2324_best_net",
+      "category": "named-season",
+      "question": "Which team had the best net rating in the 2023-24 regular season?",
+      "reference": {
+        "columns": [
+          "team",
+          "net"
+        ],
+        "rows": [
+          [
+            "BOS",
+            11.211471916974247
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'net': 'net_rating'}",
+      "answer": "The Boston Celtics had the best net rating in the 2023-24 regular season at +11.2 per 100 possessions. They scored 123.4 and allowed 112.1 across 82 games and 8,015 offensive possessions. Oklahoma City was a distant second at +7.7, and Minnesota was third at +6.6.\n\nThese ratings use possessions counted from play-by-play rather than the box-score estimate most sites use, so they may differ slightly from other sites.",
+      "columns": [
+        "team",
+        "net_rating",
+        "off_rating",
+        "def_rating",
+        "games",
+        "off_possessions"
+      ],
+      "rows": [
+        [
+          "BOS",
+          11.2,
+          123.4,
+          112.1,
+          82,
+          8015
+        ],
+        [
+          "OKC",
+          7.7,
+          119.8,
+          112.1,
+          82,
+          8217
+        ],
+        [
+          "MIN",
+          6.6,
+          116.2,
+          109.6,
+          82,
+          7970
+        ],
+        [
+          "DEN",
+          5.5,
+          119.0,
+          113.5,
+          82,
+          7915
+        ],
+        [
+          "NYK",
+          4.8,
+          118.7,
+          113.9,
+          82,
+          7795
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0) - 100.0 * SUM(points) FILTER(WHERE\n        side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'defense'), 0)\n    ),\n    1\n  ) AS net_rating,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS off_rating,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'defense'), 0)\n    ),\n    1\n  ) AS def_rating,\n  COUNT(DISTINCT game_id) AS games,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS off_possessions\nFROM team_possessions\nWHERE\n  season = '2023-24' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  (\n    100.0 * SUM(points) FILTER(WHERE\n      side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n      side = 'offense'), 0) - 100.0 * SUM(points) FILTER(WHERE\n      side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n      side = 'defense'), 0)\n  ) DESC\nLIMIT 5",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 733,
+        "cache_read_input_tokens": 26095,
+        "cache_creation_input_tokens": 12632
+      },
+      "seconds": 11.2
+    },
+    {
+      "id": "s2122_top3_3par",
+      "category": "named-season",
+      "question": "Top 3 teams in 3-point attempt rate in 2021-22?",
+      "reference": {
+        "columns": [
+          "team",
+          "par"
+        ],
+        "rows": [
+          [
+            "UTA",
+            46.795869288442496
+          ],
+          [
+            "GSW",
+            45.568727067456955
+          ],
+          [
+            "MIN",
+            45.40823166644322
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'par': 'three_pa_rate_pct'}",
+      "answer": "In the 2021-22 regular season, Utah took the highest share of its shots from three. 46.8% of the Jazz's field-goal attempts were threes. Golden State was second at 45.6% and Minnesota third at 45.4%. Minnesota actually took the most threes of the three teams (3,387), but its rate is lower because it also took more shots overall.\n\nI used the regular season because you didn't name a season type. \"3-point attempt rate\" here means the share of field-goal attempts that were threes, and all three teams played the full 82 games.",
+      "columns": [
+        "team",
+        "three_pa_rate_pct",
+        "fg3a",
+        "fga",
+        "games"
+      ],
+      "rows": [
+        [
+          "UTA",
+          46.8,
+          3308,
+          7069,
+          82
+        ],
+        [
+          "GSW",
+          45.6,
+          3229,
+          7086,
+          82
+        ],
+        [
+          "MIN",
+          45.4,
+          3387,
+          7459,
+          82
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  ROUND(\n    (\n      100.0 * SUM(fg3a) FILTER(WHERE\n        side = 'offense') / NULLIF(SUM(fg2a + fg3a) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS three_pa_rate_pct,\n  SUM(fg3a) FILTER(WHERE\n    side = 'offense') AS fg3a,\n  SUM(fg2a + fg3a) FILTER(WHERE\n    side = 'offense') AS fga,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  season = '2021-22' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  (\n    100.0 * SUM(fg3a) FILTER(WHERE\n      side = 'offense') / NULLIF(SUM(fg2a + fg3a) FILTER(WHERE\n      side = 'offense'), 0)\n  ) DESC\nLIMIT 3",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 855,
+        "cache_read_input_tokens": 26026,
+        "cache_creation_input_tokens": 12576
+      },
+      "seconds": 12.8
+    },
+    {
+      "id": "s2223_worst_tov",
+      "category": "named-season",
+      "question": "Which team turned the ball over on the highest share of its possessions in 2022-23?",
+      "reference": {
+        "columns": [
+          "team",
+          "tov"
+        ],
+        "rows": [
+          [
+            "HOU",
+            16.387795275590552
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'tov': 'turnover_pct'}",
+      "answer": "The Houston Rockets had the highest turnover rate in 2022-23. They turned it over on 16.4% of their 8,128 offensive possessions. Golden State was next at 16.0%, and Utah, Orlando and Detroit followed at 15.2%.\n\nI counted the regular season only, since you didn't say whether to include the playoffs. These numbers divide turnovers by every possession, and a possession doesn't restart after an offensive rebound. That makes them run about 1.5 points higher than Basketball-Reference's TOV%.",
+      "columns": [
+        "team",
+        "turnover_pct",
+        "possessions",
+        "games"
+      ],
+      "rows": [
+        [
+          "HOU",
+          16.4,
+          8128,
+          82
+        ],
+        [
+          "GSW",
+          16.0,
+          8371,
+          82
+        ],
+        [
+          "UTA",
+          15.2,
+          8260,
+          82
+        ],
+        [
+          "ORL",
+          15.2,
+          8129,
+          82
+        ],
+        [
+          "DET",
+          15.2,
+          8141,
+          82
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  ROUND(\n    (\n      100.0 * SUM(turnovers) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS turnover_pct,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS possessions,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  season = '2022-23' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  (\n    100.0 * SUM(turnovers) FILTER(WHERE\n      side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n      side = 'offense'), 0)\n  ) DESC\nLIMIT 5",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 662,
+        "cache_read_input_tokens": 26012,
+        "cache_creation_input_tokens": 12410
+      },
+      "seconds": 11.9
+    },
+    {
+      "id": "s2425_gsw_ortg",
+      "category": "named-season",
+      "question": "What was the Warriors' offensive rating in 2024-25?",
+      "reference": {
+        "columns": [
+          "ortg"
+        ],
+        "rows": [
+          [
+            115.24209486166008
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "In the 2024-25 regular season, the Warriors had an offensive rating of **115.2**, meaning they scored 115.2 points per 100 possessions. That covers 82 games and 8,096 offensive possessions. You didn't say which part of the season you meant, so I used the regular season and left out the playoffs. This rating counts actual possessions from play-by-play instead of estimating them from the box score, so sites that use the estimate may show a slightly different number.",
+      "columns": [
+        "team",
+        "season",
+        "season_type",
+        "offensive_rating",
+        "possessions",
+        "games"
+      ],
+      "rows": [
+        [
+          "GSW",
+          "2024-25",
+          "Regular Season",
+          115.2,
+          8096,
+          82
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  season,\n  season_type,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS offensive_rating,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS possessions,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  team = 'GSW' AND season = '2024-25' AND season_type = 'Regular Season'\nGROUP BY\n  team,\n  season,\n  season_type\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 445,
+        "cache_read_input_tokens": 13956,
+        "cache_creation_input_tokens": 11975
+      },
+      "seconds": 6.0
+    },
+    {
+      "id": "s2526_mia_corner3",
+      "category": "named-season",
+      "question": "How many corner threes per game did the Heat make in 2025-26?",
+      "reference": {
+        "columns": [
+          "c3"
+        ],
+        "rows": [
+          [
+            3.7195121951219514
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "In the 2025-26 regular season, the Heat made **3.7 corner threes per game**. That's 305 over 82 games, and about 27.2% of all the threes they made. I used the regular season because you didn't name a season type. I can't give a corner 3-point percentage because the data doesn't record corner attempts, only makes.",
+      "columns": [
+        "team",
+        "games",
+        "corner_3pm_per_game",
+        "corner_3pm_total",
+        "corner_share_of_3pm_pct"
+      ],
+      "rows": [
+        [
+          "MIA",
+          82,
+          3.7,
+          305,
+          27.2
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  COUNT(DISTINCT game_id) AS games,\n  ROUND(\n    (\n      (\n        SUM(corner3m) FILTER(WHERE\n          side = 'offense')\n      ) * 1.0 / NULLIF(COUNT(DISTINCT (game_id, team)), 0)\n    ),\n    1\n  ) AS corner_3pm_per_game,\n  (\n    SUM(corner3m) FILTER(WHERE\n      side = 'offense')\n  ) AS corner_3pm_total,\n  ROUND(\n    (\n      100.0 * SUM(corner3m) FILTER(WHERE\n        side = 'offense') / NULLIF(SUM(fg3m) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS corner_share_of_3pm_pct\nFROM team_possessions\nWHERE\n  team = 'MIA'\n  AND season = '2025-26'\n  AND season_type = 'Regular Season'\n  AND side = 'offense'\nGROUP BY\n  team\nLIMIT 200",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 677,
+        "cache_read_input_tokens": 25985,
+        "cache_creation_input_tokens": 12403
+      },
+      "seconds": 11.3
+    },
+    {
+      "id": "s2425_ppp_after_tov",
+      "category": "named-season",
+      "question": "Which team scored the most points per possession after turnovers in 2024-25?",
+      "reference": {
+        "columns": [
+          "team",
+          "ppp"
+        ],
+        "rows": [
+          [
+            "NYK",
+            1.3576329331046313
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'ppp': 'ppp_after_turnover'}",
+      "answer": "In the 2024-25 regular season, the New York Knicks scored the most points per possession after turnovers: 1.358 points on 1,166 possessions that began with an opponent's turnover. Denver was next at 1.337 and Cleveland third at 1.323, so the gaps at the top are small.\n\nI counted only the regular season because you didn't name a season type. This measure includes dead-ball turnovers, after which the offense usually sets up in the half court, so it understates how efficient true transition play is.",
+      "columns": [
+        "team",
+        "ppp_after_turnover",
+        "possessions_after_turnover"
+      ],
+      "rows": [
+        [
+          "NYK",
+          1.358,
+          1166
+        ],
+        [
+          "DEN",
+          1.337,
+          1045
+        ],
+        [
+          "CLE",
+          1.323,
+          1173
+        ],
+        [
+          "PHX",
+          1.308,
+          985
+        ],
+        [
+          "OKC",
+          1.306,
+          1381
+        ],
+        [
+          "LAC",
+          1.304,
+          1220
+        ],
+        [
+          "DAL",
+          1.303,
+          1070
+        ],
+        [
+          "DET",
+          1.295,
+          1213
+        ],
+        [
+          "GSW",
+          1.281,
+          1269
+        ],
+        [
+          "SAS",
+          1.279,
+          1106
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  ROUND(\n    (\n      SUM(points) FILTER(WHERE\n        side = 'offense' AND start_reason = 'turnover') * 1.0 / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense' AND start_reason = 'turnover'), 0)\n    ),\n    3\n  ) AS ppp_after_turnover,\n  COUNT(*) FILTER(WHERE\n    side = 'offense' AND start_reason = 'turnover') AS possessions_after_turnover\nFROM team_possessions\nWHERE\n  season = '2024-25' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  ppp_after_turnover DESC\nLIMIT 10",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 470,
+        "cache_read_input_tokens": 13962,
+        "cache_creation_input_tokens": 12160
+      },
+      "seconds": 6.8
+    },
+    {
+      "id": "po2526_best_ortg_min8",
+      "category": "playoffs",
+      "question": "Which team had the best offensive rating in the 2025-26 playoffs, among teams that played at least 8 games?",
+      "reference": {
+        "columns": [
+          "team",
+          "ortg"
+        ],
+        "rows": [
+          [
+            "NYK",
+            121.26721763085399
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'ortg': 'off_rating'}",
+      "answer": "The New York Knicks had the best offensive rating in the 2025-26 playoffs: 121.3 points per 100 possessions over 19 games (1,815 possessions). Oklahoma City was second at 119.1 over 15 games, and San Antonio was third at 114.5 over 23 games.\n\nOnly 8 teams played at least 8 playoff games, so the table ranks all of them. These ratings count actual possessions rather than the box-score estimate, so they can differ slightly from NBA.com or Basketball-Reference.",
+      "columns": [
+        "team",
+        "games",
+        "off_rating",
+        "possessions"
+      ],
+      "rows": [
+        [
+          "NYK",
+          19,
+          121.3,
+          1815
+        ],
+        [
+          "OKC",
+          15,
+          119.1,
+          1455
+        ],
+        [
+          "SAS",
+          23,
+          114.5,
+          2258
+        ],
+        [
+          "CLE",
+          18,
+          111.9,
+          1737
+        ],
+        [
+          "DET",
+          14,
+          111.0,
+          1323
+        ],
+        [
+          "PHI",
+          11,
+          110.2,
+          1029
+        ],
+        [
+          "LAL",
+          10,
+          109.2,
+          936
+        ],
+        [
+          "MIN",
+          12,
+          108.3,
+          1199
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  COUNT(DISTINCT game_id) AS games,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS off_rating,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS possessions\nFROM team_possessions\nWHERE\n  season = '2025-26' AND season_type = 'Playoffs'\nGROUP BY\n  team\nHAVING\n  COUNT(DISTINCT game_id) >= 8\nORDER BY\n  off_rating DESC\nLIMIT 10",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 469,
+        "cache_read_input_tokens": 13988,
+        "cache_creation_input_tokens": 12110
+      },
+      "seconds": 6.5
+    },
+    {
+      "id": "po2324_bos_opp3",
+      "category": "playoffs",
+      "question": "What 3-point percentage did Boston allow in the 2023-24 playoffs?",
+      "reference": {
+        "columns": [
+          "opp3"
+        ],
+        "rows": [
+          [
+            33.27974276527331
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "In the 2023-24 playoffs, Boston's opponents shot **33.3% from three** (207 of 622) over the Celtics' 19 playoff games. That number covers every three-point attempt against them across all four series.",
+      "columns": [
+        "team",
+        "games",
+        "opp_3p_pct",
+        "opp_3pm",
+        "opp_3pa"
+      ],
+      "rows": [
+        [
+          "BOS",
+          19,
+          33.3,
+          207,
+          622
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  COUNT(DISTINCT game_id) AS games,\n  ROUND(\n    (\n      100.0 * SUM(fg3m) FILTER(WHERE\n        side = 'defense') / NULLIF(SUM(fg3a) FILTER(WHERE\n        side = 'defense'), 0)\n    ),\n    1\n  ) AS opp_3p_pct,\n  SUM(CASE WHEN side = 'defense' THEN fg3m END) AS opp_3pm,\n  SUM(CASE WHEN side = 'defense' THEN fg3a END) AS opp_3pa\nFROM team_possessions\nWHERE\n  team = 'BOS' AND season = '2023-24' AND season_type = 'Playoffs'\nGROUP BY\n  team\nLIMIT 200",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 649,
+        "cache_read_input_tokens": 25994,
+        "cache_creation_input_tokens": 12389
+      },
+      "seconds": 13.2
+    },
+    {
+      "id": "po2223_most_poss",
+      "category": "playoffs",
+      "question": "Which team averaged the most possessions per game in the 2022-23 playoffs?",
+      "reference": {
+        "columns": [
+          "team",
+          "poss"
+        ],
+        "rows": [
+          [
+            "MIL",
+            103.0
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'poss': 'possessions_per_game'}",
+      "answer": "In the 2022-23 playoffs, the Milwaukee Bucks averaged the most possessions per game: 103.0 across their 5 games. The Sacramento Kings were next at 102.7 over 7 games, followed by Golden State at 101.2 over 13. Milwaukee's total is helped by overtime, though. On a per-48-minute basis (pace), Sacramento ranks first at 102.7 and Milwaukee drops to 100.9. Both of those teams lost in the first round, so this is a small sample of games.",
+      "columns": [
+        "team",
+        "games",
+        "possessions_per_game",
+        "pace"
+      ],
+      "rows": [
+        [
+          "MIL",
+          5,
+          103.0,
+          100.9
+        ],
+        [
+          "SAC",
+          7,
+          102.7,
+          102.7
+        ],
+        [
+          "GSW",
+          13,
+          101.2,
+          101.2
+        ],
+        [
+          "MEM",
+          6,
+          101.0,
+          99.3
+        ],
+        [
+          "ATL",
+          6,
+          100.0,
+          100.0
+        ],
+        [
+          "LAC",
+          5,
+          99.0,
+          99.0
+        ],
+        [
+          "LAL",
+          16,
+          98.7,
+          98.0
+        ],
+        [
+          "PHX",
+          11,
+          97.3,
+          97.3
+        ],
+        [
+          "MIN",
+          5,
+          96.2,
+          94.2
+        ],
+        [
+          "BOS",
+          20,
+          95.3,
+          94.8
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  COUNT(DISTINCT game_id) AS games,\n  ROUND(\n    (\n      (\n        COUNT(*) FILTER(WHERE\n          side = 'offense')\n      ) * 1.0 / NULLIF(COUNT(DISTINCT (game_id, team)), 0)\n    ),\n    1\n  ) AS possessions_per_game,\n  ROUND(\n    (\n      2880.0 * COUNT(*) FILTER(WHERE\n        side = 'offense') / NULLIF(\n        2880 * COUNT(DISTINCT (game_id, team)) + 300 * COUNT(DISTINCT (game_id, team, period)) FILTER(WHERE\n          period > 4),\n        0\n      )\n    ),\n    1\n  ) AS pace\nFROM team_possessions\nWHERE\n  season = '2022-23' AND season_type = 'Playoffs'\nGROUP BY\n  team\nORDER BY\n  possessions_per_game DESC\nLIMIT 10",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 443,
+        "cache_read_input_tokens": 13968,
+        "cache_creation_input_tokens": 12139
+      },
+      "seconds": 7.9
+    },
+    {
+      "id": "cur_top5_opp_scp",
+      "category": "opponent",
+      "question": "Which five defenses allow the most second-chance points per game this season?",
+      "reference": {
+        "columns": [
+          "team",
+          "opp_scp"
+        ],
+        "rows": [
+          [
+            "PHX",
+            18.0
+          ],
+          [
+            "LAL",
+            17.846153846153847
+          ],
+          [
+            "DET",
+            17.5
+          ],
+          [
+            "CHI",
+            17.384615384615383
+          ],
+          [
+            "DAL",
+            17.0
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'opp_scp': 'opp_second_chance_pts_per_game'}",
+      "answer": "Phoenix gives up the most second-chance points this season, at 18.0 per game. Next are the Lakers (17.8), Detroit (17.5), Chicago (17.4) and Dallas (17.0). Each team has played 25 or 26 games. Phoenix also lets opponents grab the most of their own misses: they get back 36.8% of their rebound chances, the highest rate of these five.\n\nI assumed you meant the 2026-27 regular season. Second-chance points here include every point scored on a possession that had an offensive rebound, so the numbers can differ slightly from NBA.com's official figures.",
+      "columns": [
+        "team",
+        "games",
+        "opp_second_chance_pts_per_game",
+        "opp_oreb_pct"
+      ],
+      "rows": [
+        [
+          "PHX",
+          26,
+          18.0,
+          36.8
+        ],
+        [
+          "LAL",
+          26,
+          17.8,
+          35.3
+        ],
+        [
+          "DET",
+          26,
+          17.5,
+          35.1
+        ],
+        [
+          "CHI",
+          26,
+          17.4,
+          34.4
+        ],
+        [
+          "DAL",
+          25,
+          17.0,
+          34.6
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  COUNT(DISTINCT game_id) AS games,\n  ROUND(\n    (\n      (\n        SUM(points) FILTER(WHERE\n          side = 'defense' AND had_off_rebound)\n      ) * 1.0 / NULLIF(COUNT(DISTINCT (game_id, team)), 0)\n    ),\n    1\n  ) AS opp_second_chance_pts_per_game,\n  ROUND(\n    (\n      100.0 * SUM(n_off_rebounds) FILTER(WHERE\n        side = 'defense') / NULLIF(\n        SUM(n_off_rebounds) FILTER(WHERE\n          side = 'defense') + COUNT(*) FILTER(WHERE\n          side = 'defense' AND end_reason = 'def_rebound'),\n        0\n      )\n    ),\n    1\n  ) AS opp_oreb_pct\nFROM team_possessions\nWHERE\n  season = '2026-27' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  opp_second_chance_pts_per_game DESC\nLIMIT 5",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 824,
+        "cache_read_input_tokens": 26057,
+        "cache_creation_input_tokens": 12538
+      },
+      "seconds": 10.0
+    },
+    {
+      "id": "s2425_forced_tov",
+      "category": "opponent",
+      "question": "Which team forced turnovers on the highest share of opponent possessions in 2024-25?",
+      "reference": {
+        "columns": [
+          "team",
+          "forced"
+        ],
+        "rows": [
+          [
+            "OKC",
+            17.055589492974953
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'forced': 'opp_turnover_pct'}",
+      "answer": "The Oklahoma City Thunder forced turnovers on the highest share of opponent possessions in the 2024-25 regular season: 17.1% of 8,185 possessions ended in a turnover. Orlando was second at 16.9% and Philadelphia third at 16.4%.\n\nI counted regular-season games only, because you didn't name a season type. The figure is the opponent turnover %: the share of the opponent's possessions that ended in a turnover. Offensive rebounds don't start a new possession in this count, so these numbers run about 1.5 points higher than Basketball-Reference's TOV%.",
+      "columns": [
+        "team",
+        "opp_turnover_pct",
+        "opp_possessions"
+      ],
+      "rows": [
+        [
+          "OKC",
+          17.1,
+          8185
+        ],
+        [
+          "ORL",
+          16.9,
+          7843
+        ],
+        [
+          "PHI",
+          16.4,
+          8007
+        ],
+        [
+          "GSW",
+          16.0,
+          8091
+        ],
+        [
+          "ATL",
+          15.6,
+          8429
+        ],
+        [
+          "POR",
+          15.6,
+          8126
+        ],
+        [
+          "BKN",
+          15.6,
+          7897
+        ],
+        [
+          "LAC",
+          15.4,
+          8025
+        ],
+        [
+          "TOR",
+          15.1,
+          8224
+        ],
+        [
+          "DET",
+          15.1,
+          8183
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  ROUND(\n    (\n      100.0 * SUM(turnovers) FILTER(WHERE\n        side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'defense'), 0)\n    ),\n    1\n  ) AS opp_turnover_pct,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'defense')\n  ) AS opp_possessions\nFROM team_possessions\nWHERE\n  season = '2024-25' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  opp_turnover_pct DESC\nLIMIT 10",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 484,
+        "cache_read_input_tokens": 13972,
+        "cache_creation_input_tokens": 12099
+      },
+      "seconds": 7.8
+    },
+    {
+      "id": "trend_3par",
+      "category": "league-trend",
+      "question": "How has the league-wide 3-point attempt rate changed each regular season since 2021-22?",
+      "reference": {
+        "columns": [
+          "season",
+          "par"
+        ],
+        "rows": [
+          [
+            "2021-22",
+            39.92884598524316
+          ],
+          [
+            "2022-23",
+            38.748555618471514
+          ],
+          [
+            "2023-24",
+            39.48548879022191
+          ],
+          [
+            "2024-25",
+            42.115164739054975
+          ],
+          [
+            "2025-26",
+            41.50795316620886
+          ],
+          [
+            "2026-27",
+            42.90859647346419
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'season': 'season', 'par': 'three_pa_rate_pct'}",
+      "answer": "The share of league field-goal attempts that were threes stayed around 39–40% from 2021-22 to 2023-24, dipping to 38.7% in 2022-23. It then rose to 42.1% in 2024-25, eased slightly to 41.5% in 2025-26, and is at a high of 42.9% so far in 2026-27.\n\nThat 2026-27 figure covers only the first 395 games of the season (through Dec 16), so it could still change. Starting in 2025-26, end-of-period heaves no longer count as field-goal attempts, following the league's scoring change. That makes the last two seasons slightly less comparable with earlier ones. All figures are regular season only.",
+      "columns": [
+        "season",
+        "three_pa_rate_pct",
+        "games"
+      ],
+      "rows": [
+        [
+          "2021-22",
+          39.9,
+          1230
+        ],
+        [
+          "2022-23",
+          38.7,
+          1230
+        ],
+        [
+          "2023-24",
+          39.5,
+          1230
+        ],
+        [
+          "2024-25",
+          42.1,
+          1230
+        ],
+        [
+          "2025-26",
+          41.5,
+          1230
+        ],
+        [
+          "2026-27",
+          42.9,
+          395
+        ]
+      ],
+      "sql": "SELECT\n  season,\n  ROUND(\n    (\n      100.0 * SUM(fg3a) FILTER(WHERE\n        side = 'offense') / NULLIF(SUM(fg2a + fg3a) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS three_pa_rate_pct,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  season_type = 'Regular Season' AND season >= '2021-22'\nGROUP BY\n  season\nORDER BY\n  season\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 480,
+        "cache_read_input_tokens": 25683,
+        "cache_creation_input_tokens": 317
+      },
+      "seconds": 8.3
+    },
+    {
+      "id": "trend_pace",
+      "category": "league-trend",
+      "question": "What was the league-average pace in each regular season in the database?",
+      "reference": {
+        "columns": [
+          "season",
+          "pace"
+        ],
+        "rows": [
+          [
+            "1996-97",
+            90.73407862023402
+          ],
+          [
+            "1997-98",
+            90.90555014605647
+          ],
+          [
+            "1998-99",
+            89.62030514758305
+          ],
+          [
+            "1999-00",
+            93.7269228759991
+          ],
+          [
+            "2000-01",
+            91.685988323603
+          ],
+          [
+            "2001-02",
+            91.09158299545827
+          ],
+          [
+            "2002-03",
+            91.45667512425706
+          ],
+          [
+            "2003-04",
+            90.59512500652436
+          ],
+          [
+            "2004-05",
+            91.42709243697479
+          ],
+          [
+            "2005-06",
+            90.81111577533372
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'season': 'season', 'pace': 'league_pace'}",
+      "answer": "League-average regular-season pace stayed between about 90 and 94 possessions per 48 minutes from 1996-97 through 2012-13. The low was 89.6 in the shortened 1998-99 season, and only 1999-00 reached 93.7. Pace then climbed steadily, from 93.8 in 2013-14 to 99.6 in 2018-19, peaked at 99.9 in 2019-20, and has stayed between 97.7 and 99.4 since.\n\nPace here counts each team's own offensive possessions, adjusted for overtime. Sites that average both teams' possessions can differ by about 0.5. 2026-27 is only partly played (395 games through Dec 16, 2026), so its 98.7 may still change.",
+      "columns": [
+        "season",
+        "league_pace",
+        "games"
+      ],
+      "rows": [
+        [
+          "1996-97",
+          90.7,
+          1189
+        ],
+        [
+          "1997-98",
+          90.9,
+          1189
+        ],
+        [
+          "1998-99",
+          89.6,
+          725
+        ],
+        [
+          "1999-00",
+          93.7,
+          1189
+        ],
+        [
+          "2000-01",
+          91.7,
+          1189
+        ],
+        [
+          "2001-02",
+          91.1,
+          1189
+        ],
+        [
+          "2002-03",
+          91.5,
+          1189
+        ],
+        [
+          "2003-04",
+          90.6,
+          1189
+        ],
+        [
+          "2004-05",
+          91.4,
+          1230
+        ],
+        [
+          "2005-06",
+          90.8,
+          1230
+        ]
+      ],
+      "sql": "SELECT\n  season,\n  ROUND(\n    (\n      2880.0 * COUNT(*) FILTER(WHERE\n        side = 'offense') / NULLIF(\n        2880 * COUNT(DISTINCT (game_id, team)) + 300 * COUNT(DISTINCT (game_id, team, period)) FILTER(WHERE\n          period > 4),\n        0\n      )\n    ),\n    1\n  ) AS league_pace,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  season_type = 'Regular Season'\nGROUP BY\n  season\nORDER BY\n  season\nLIMIT 200",
+      "notes": [
+        "The answer query has no season or date filter, so it covers every season in the warehouse."
+      ],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 948,
+        "cache_read_input_tokens": 38597,
+        "cache_creation_input_tokens": 1982
+      },
+      "seconds": 12.2
+    },
+    {
+      "id": "trend_best_ortg_season",
+      "category": "league-trend",
+      "question": "In which regular season was the league-wide offensive rating highest?",
+      "reference": {
+        "columns": [
+          "season",
+          "ortg"
+        ],
+        "rows": [
+          [
+            "2023-24",
+            115.79008102338386
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'season': 'season', 'ortg': 'offensive_rating'}",
+      "answer": "The league-wide offensive rating was highest in **2023-24**, at 115.8 points per 100 possessions. That covers all 1,230 regular-season games in every season from 1996-97 on.\n\nThe race is very close. 2025-26 was just behind at 115.7, and 2022-23 was third at 115.4. The current 2026-27 season is at 113.8 through 395 games, so it's well short of the record so far. The rating counts actual possessions rather than the box-score estimate, so the values can differ slightly from other sites.",
+      "columns": [
+        "season",
+        "offensive_rating",
+        "possessions",
+        "games"
+      ],
+      "rows": [
+        [
+          "2023-24",
+          115.8,
+          242646,
+          1230
+        ],
+        [
+          "2025-26",
+          115.7,
+          245826,
+          1230
+        ],
+        [
+          "2022-23",
+          115.4,
+          244562,
+          1230
+        ],
+        [
+          "2024-25",
+          114.8,
+          243816,
+          1230
+        ],
+        [
+          "2026-27",
+          113.8,
+          78284,
+          395
+        ],
+        [
+          "2020-21",
+          112.9,
+          214458,
+          1080
+        ],
+        [
+          "2021-22",
+          112.5,
+          241791,
+          1230
+        ],
+        [
+          "2019-20",
+          111.1,
+          213054,
+          1059
+        ],
+        [
+          "2018-19",
+          110.9,
+          246694,
+          1230
+        ],
+        [
+          "2016-17",
+          109.2,
+          237949,
+          1230
+        ]
+      ],
+      "sql": "SELECT\n  season,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS offensive_rating,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS possessions,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  side = 'offense' AND season_type = 'Regular Season'\nGROUP BY\n  season\nORDER BY\n  offensive_rating DESC\nLIMIT 10",
+      "notes": [
+        "The answer query has no season or date filter, so it covers every season in the warehouse."
+      ],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 439,
+        "cache_read_input_tokens": 26119,
+        "cache_creation_input_tokens": 0
+      },
+      "seconds": 11.5
+    },
+    {
+      "id": "box_most_wins_2324",
+      "category": "box-score",
+      "question": "Which team won the most regular-season games in 2023-24, and how many?",
+      "reference": {
+        "columns": [
+          "team",
+          "wins"
+        ],
+        "rows": [
+          [
+            "BOS",
+            64
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'wins': 'wins'}",
+      "answer": "The Boston Celtics won the most regular-season games in 2023-24, going 64-18. That put them 7 wins ahead of the next-best teams, the Denver Nuggets and Oklahoma City Thunder, who both finished 57-25. The records come from the official team box scores.",
+      "columns": [
+        "team",
+        "team_name",
+        "wins",
+        "losses",
+        "games"
+      ],
+      "rows": [
+        [
+          "BOS",
+          "Boston Celtics",
+          64,
+          18,
+          82
+        ],
+        [
+          "DEN",
+          "Denver Nuggets",
+          57,
+          25,
+          82
+        ],
+        [
+          "OKC",
+          "Oklahoma City Thunder",
+          57,
+          25,
+          82
+        ],
+        [
+          "MIN",
+          "Minnesota Timberwolves",
+          56,
+          26,
+          82
+        ],
+        [
+          "LAC",
+          "Los Angeles Clippers",
+          51,
+          31,
+          82
+        ]
+      ],
+      "sql": "SELECT\n  b.team,\n  t.full_name AS team_name,\n  COUNT(*) FILTER(WHERE\n    wl = 'W') AS wins,\n  COUNT(*) FILTER(WHERE\n    wl = 'L') AS losses,\n  COUNT(*) AS games\nFROM team_box AS b\nJOIN teams AS t\n  USING (team)\nWHERE\n  season = '2023-24' AND season_type = 'Regular Season'\nGROUP BY\n  1,\n  2\nORDER BY\n  wins DESC\nLIMIT 5",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 362,
+        "cache_read_input_tokens": 25662,
+        "cache_creation_input_tokens": 395
+      },
+      "seconds": 5.2
+    },
+    {
+      "id": "box_nyk_record_2425",
+      "category": "box-score",
+      "question": "What was the Knicks' regular-season record in 2024-25?",
+      "reference": {
+        "columns": [
+          "wins",
+          "losses"
+        ],
+        "rows": [
+          [
+            51,
+            31
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "The Knicks went **51-31** (62.2%) in the 2024-25 regular season, over all 82 games. I took the record from the official team box scores for NYK, and it covers regular-season games only, not the playoffs.",
+      "columns": [
+        "team",
+        "games",
+        "wins",
+        "losses",
+        "win_pct"
+      ],
+      "rows": [
+        [
+          "NYK",
+          82,
+          51,
+          31,
+          62.2
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  COUNT(*) AS games,\n  SUM(CASE WHEN wl = 'W' THEN 1 ELSE 0 END) AS wins,\n  SUM(CASE WHEN wl = 'L' THEN 1 ELSE 0 END) AS losses,\n  ROUND(100.0 * AVG(CASE WHEN wl = 'W' THEN 1 ELSE 0 END), 1) AS win_pct\nFROM team_box\nWHERE\n  team = 'NYK' AND season = '2024-25' AND season_type = 'Regular Season'\nGROUP BY\n  team\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 368,
+        "cache_read_input_tokens": 13956,
+        "cache_creation_input_tokens": 12010
+      },
+      "seconds": 5.2
+    },
+    {
+      "id": "box_most_pts_game_2425",
+      "category": "box-score",
+      "question": "Which team scored the most points in a single regular-season game in 2024-25?",
+      "reference": {
+        "columns": [
+          "team",
+          "pts"
+        ],
+        "rows": [
+          [
+            "IND",
+            162
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'pts': 'points'}",
+      "answer": "The Indiana Pacers had the highest-scoring game of the 2024-25 regular season, with 162 points against the Washington Wizards on March 27, 2025. Next on the list are Memphis with 155 against Toronto (Dec. 26, 2024) and Miami with 153 against New Orleans (April 11, 2025). The table shows the top five team games of the season.",
+      "columns": [
+        "game_id",
+        "game_date",
+        "team",
+        "opponent",
+        "points"
+      ],
+      "rows": [
+        [
+          "0022401061",
+          "2025-03-27",
+          "IND",
+          "WAS",
+          162
+        ],
+        [
+          "0022400414",
+          "2024-12-26",
+          "MEM",
+          "TOR",
+          155
+        ],
+        [
+          "0022401177",
+          "2025-04-11",
+          "MIA",
+          "NOP",
+          153
+        ],
+        [
+          "0022400832",
+          "2025-02-25",
+          "MEM",
+          "PHX",
+          151
+        ],
+        [
+          "0022400773",
+          "2025-02-12",
+          "NYK",
+          "ATL",
+          149
+        ]
+      ],
+      "sql": "SELECT\n  game_id,\n  game_date,\n  team,\n  opponent,\n  (\n    SUM(points) FILTER(WHERE\n      side = 'offense')\n  ) AS points\nFROM team_possessions\nWHERE\n  season = '2024-25' AND season_type = 'Regular Season'\nGROUP BY\n  game_id,\n  game_date,\n  team,\n  opponent\nORDER BY\n  points DESC\nLIMIT 5",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 5,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 379,
+        "cache_read_input_tokens": 13962,
+        "cache_creation_input_tokens": 12074
+      },
+      "seconds": 7.7
+    },
+    {
+      "id": "s2526_lal_poss_after_tov",
+      "category": "possession-structure",
+      "question": "How many possessions did the Lakers have in 2025-26 that started right after the other team turned it over?",
+      "reference": {
+        "columns": [
+          "n"
+        ],
+        "rows": [
+          [
+            1180
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "In the 2025-26 regular season, the Lakers had **1,180 possessions** that started right after the other team turned the ball over, across 82 games (about 14 a game). They scored 1.30 points per possession on those trips.\n\nI used the regular season by default because the question didn't specify. If you count the playoffs too, they had another 130 such possessions in 10 games, scoring 1.12 points per possession. These counts include dead-ball turnovers, such as the ball going out of bounds or a shot-clock violation, where the Lakers then set up in the half court. So this isn't purely a count of fast breaks.",
+      "columns": [
+        "team",
+        "season_type",
+        "possessions_after_opp_turnover",
+        "games",
+        "pts_per_poss"
+      ],
+      "rows": [
+        [
+          "LAL",
+          "Regular Season",
+          1180,
+          82,
+          1.3
+        ],
+        [
+          "LAL",
+          "Playoffs",
+          130,
+          10,
+          1.12
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  season_type,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS possessions_after_opp_turnover,\n  COUNT(DISTINCT game_id) AS games,\n  ROUND(\n    (\n      SUM(points) FILTER(WHERE\n        side = 'offense' AND start_reason = 'turnover') * 1.0 / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense' AND start_reason = 'turnover'), 0)\n    ),\n    2\n  ) AS pts_per_poss\nFROM team_possessions\nWHERE\n  team = 'LAL'\n  AND season = '2025-26'\n  AND side = 'offense'\n  AND start_reason = 'turnover'\nGROUP BY\n  team,\n  season_type\nORDER BY\n  season_type DESC\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 492,
+        "cache_read_input_tokens": 13978,
+        "cache_creation_input_tokens": 12038
+      },
+      "seconds": 7.5
+    },
+    {
+      "id": "s2425_poss_length_by_start",
+      "category": "possession-structure",
+      "question": "In 2024-25, how long was the average possession after a made basket compared with after a defensive rebound?",
+      "reference": {
+        "columns": [
+          "start_reason",
+          "secs"
+        ],
+        "rows": [
+          [
+            "def_rebound",
+            11.421326542559404
+          ],
+          [
+            "made_fg",
+            17.840981569466933
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'start_reason': 'possession_start', 'secs': 'avg_seconds'}",
+      "answer": "In the 2024-25 regular season, possessions after a made basket lasted **17.8 seconds** on average, while possessions after a defensive rebound lasted **11.4 seconds**. That's about 6.4 seconds longer after a make. Each figure rests on a large sample: about 95,800 possessions after a made basket and about 85,400 after a defensive rebound.\n\nI used the regular season because you didn't name a season type. Timing runs on the game clock from the end of the previous possession. That means possessions after a make include the inbound and getting the ball up the floor, while defensive rebounds often lead straight into transition. A possession continues through any offensive rebounds instead of starting a new one.",
+      "columns": [
+        "possession_start",
+        "avg_seconds",
+        "sample_possessions"
+      ],
+      "rows": [
+        [
+          "def_rebound",
+          11.4,
+          85410
+        ],
+        [
+          "made_fg",
+          17.8,
+          95765
+        ]
+      ],
+      "sql": "SELECT\n  start_reason AS possession_start,\n  ROUND((\n    AVG(seconds) FILTER(WHERE\n      side = 'offense')\n  ), 1) AS avg_seconds,\n  COUNT(*) AS sample_possessions\nFROM team_possessions\nWHERE\n  side = 'offense'\n  AND season = '2024-25'\n  AND season_type = 'Regular Season'\n  AND start_reason IN ('made_fg', 'def_rebound')\nGROUP BY\n  start_reason\nORDER BY\n  start_reason\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 523,
+        "cache_read_input_tokens": 13978,
+        "cache_creation_input_tokens": 12000
+      },
+      "seconds": 8.5
+    },
+    {
+      "id": "on_jokic_ortg_2425",
+      "category": "player-on-court",
+      "question": "What was the Nuggets' offensive rating with Nikola Jokic on the court in 2024-25?",
+      "reference": {
+        "columns": [
+          "ortg"
+        ],
+        "rows": [
+          [
+            127.31481481481481
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "In the 2024-25 regular season, the Nuggets scored 127.3 points per 100 possessions with Nikola Jokić on the court, over 5,400 offensive possessions. With him on the bench they scored 106.8 over 2,833 possessions, about 20 points per 100 lower. I counted regular-season games only, since you didn't mention the playoffs. Possessions here are counted from play-by-play rather than estimated from the box score, so these numbers may differ a little from sites like NBA.com.",
+      "columns": [
+        "split",
+        "offensive_rating",
+        "possessions"
+      ],
+      "rows": [
+        [
+          "Jokić off court",
+          106.8,
+          2833
+        ],
+        [
+          "Jokić on court",
+          127.3,
+          5400
+        ]
+      ],
+      "sql": "SELECT\n  CASE\n    WHEN ARRAY_CONTAINS(lineup, 203999)\n    THEN 'Jokić on court'\n    ELSE 'Jokić off court'\n  END AS split,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS offensive_rating,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS possessions\nFROM team_possessions\nWHERE\n  team = 'DEN'\n  AND season = '2024-25'\n  AND season_type = 'Regular Season'\n  AND side = 'offense'\nGROUP BY\n  1\nORDER BY\n  1\nLIMIT 200",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 562,
+        "cache_read_input_tokens": 37606,
+        "cache_creation_input_tokens": 516
+      },
+      "seconds": 10.3
+    },
+    {
+      "id": "off_sga_net_2526",
+      "category": "player-on-court",
+      "question": "What was the Thunder's net rating with Shai Gilgeous-Alexander off the court in 2025-26?",
+      "reference": {
+        "columns": [
+          "net"
+        ],
+        "rows": [
+          [
+            4.60808555426938
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "In the 2025-26 regular season, the Thunder had a **+4.6 net rating with Shai Gilgeous-Alexander off the court**. That comes from a 112.9 offensive rating and a 108.2 defensive rating over about 3,486 offensive possessions. With him on the court they were +16.4, so they were about 12 points per 100 possessions better with him playing.\n\nI used the regular season because you didn't name a season type. The \"off\" numbers include games he missed entirely, not just his minutes on the bench.",
+      "columns": [
+        "split",
+        "off_rtg",
+        "def_rtg",
+        "net_rtg",
+        "off_possessions"
+      ],
+      "rows": [
+        [
+          "SGA off",
+          112.9,
+          108.2,
+          4.6,
+          3486
+        ],
+        [
+          "SGA on",
+          123.0,
+          106.6,
+          16.4,
+          4737
+        ]
+      ],
+      "sql": "SELECT\n  CASE WHEN ARRAY_CONTAINS(lineup, 1628983) THEN 'SGA on' ELSE 'SGA off' END AS split,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS off_rtg,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'defense'), 0)\n    ),\n    1\n  ) AS def_rtg,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0) - 100.0 * SUM(points) FILTER(WHERE\n        side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'defense'), 0)\n    ),\n    1\n  ) AS net_rtg,\n  COUNT(*) FILTER(WHERE\n    side = 'offense') AS off_possessions\nFROM team_possessions\nWHERE\n  team = 'OKC' AND season = '2025-26' AND season_type = 'Regular Season'\nGROUP BY\n  1\nORDER BY\n  1\nLIMIT 200",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 631,
+        "cache_read_input_tokens": 25909,
+        "cache_creation_input_tokens": 12301
+      },
+      "seconds": 11.2
+    },
+    {
+      "id": "on_wemby_off_poss",
+      "category": "player-on-court",
+      "question": "How many offensive possessions have the Spurs had with Victor Wembanyama on the court this season?",
+      "reference": {
+        "columns": [
+          "n"
+        ],
+        "rows": [
+          [
+            1676
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "The Spurs have had **1,676 offensive possessions** with Victor Wembanyama on the court this season, across 26 games. I took \"this season\" to mean the 2026-27 regular season, with data through December 16, 2026. A possession lasts until the other team gets the ball, so an offensive rebound doesn't start a new one.",
+      "columns": [
+        "offensive_possessions",
+        "games"
+      ],
+      "rows": [
+        [
+          1676,
+          26
+        ]
+      ],
+      "sql": "WITH w AS (\n  SELECT\n    player_id\n  FROM players\n  WHERE\n    STRIP_ACCENTS(player_name) ILIKE '%wembanyama%'\n)\nSELECT\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS offensive_possessions,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  season = '2026-27'\n  AND season_type = 'Regular Season'\n  AND team = 'SAS'\n  AND side = 'offense'\n  AND ARRAY_CONTAINS(lineup, (\n    SELECT\n      player_id\n    FROM w\n  ))\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 415,
+        "cache_read_input_tokens": 13978,
+        "cache_creation_input_tokens": 11987
+      },
+      "seconds": 8.0
+    },
+    {
+      "id": "game_finals_g7_2025",
+      "category": "game-level",
+      "question": "What was the final score of Game 7 of the 2025 NBA Finals?",
+      "reference": {
+        "columns": [
+          "home_team",
+          "home_pts",
+          "away_team",
+          "away_pts"
+        ],
+        "rows": [
+          [
+            "OKC",
+            103,
+            "IND",
+            91
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "The Oklahoma City Thunder beat the Indiana Pacers **103–91** in Game 7 of the 2025 NBA Finals. The game was played at home in OKC on June 22, 2025, and it won the Thunder the series 4–3. The table also lists all seven games of the series (2024-25 playoffs) for context.",
+      "columns": [
+        "game_id",
+        "game_date",
+        "home_team",
+        "home_pts",
+        "away_team",
+        "away_pts"
+      ],
+      "rows": [
+        [
+          "0042400407",
+          "2025-06-22",
+          "OKC",
+          103,
+          "IND",
+          91
+        ],
+        [
+          "0042400406",
+          "2025-06-19",
+          "IND",
+          108,
+          "OKC",
+          91
+        ],
+        [
+          "0042400405",
+          "2025-06-16",
+          "OKC",
+          120,
+          "IND",
+          109
+        ],
+        [
+          "0042400404",
+          "2025-06-13",
+          "IND",
+          104,
+          "OKC",
+          111
+        ],
+        [
+          "0042400403",
+          "2025-06-11",
+          "IND",
+          116,
+          "OKC",
+          107
+        ],
+        [
+          "0042400402",
+          "2025-06-08",
+          "OKC",
+          123,
+          "IND",
+          107
+        ],
+        [
+          "0042400401",
+          "2025-06-05",
+          "OKC",
+          110,
+          "IND",
+          111
+        ]
+      ],
+      "sql": "SELECT\n  game_id,\n  game_date,\n  home_team,\n  home_pts,\n  away_team,\n  away_pts\nFROM games\nWHERE\n  season = '2024-25' AND season_type = 'Playoffs'\nORDER BY\n  game_date DESC\nLIMIT 7",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 7,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 348,
+        "cache_read_input_tokens": 13964,
+        "cache_creation_input_tokens": 12159
+      },
+      "seconds": 8.7
+    },
+    {
+      "id": "score_20_6_comeback",
+      "category": "score-state",
+      "question": "Across every season in the data, how many teams have trailed 20-6 in the first quarter and then come back to tie or lead by the end of Q1?",
+      "reference": {
+        "columns": [
+          "season",
+          "season_type",
+          "team",
+          "opponent",
+          "team_q1",
+          "opp_q1"
+        ],
+        "rows": [
+          [
+            "2025-26",
+            "Regular Season",
+            "SAC",
+            "CLE",
+            35,
+            35
+          ],
+          [
+            "2008-09",
+            "Regular Season",
+            "LAC",
+            "CLE",
+            26,
+            26
+          ],
+          [
+            "2016-17",
+            "Regular Season",
+            "DAL",
+            "HOU",
+            31,
+            31
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "It's happened **3 times** in the data (1996-97 through 2026-27, regular season and playoffs). Each time the trailing team tied the game by the end of Q1, and none of them led:\n\n- **Clippers vs. Cavaliers**, Jan 30, 2009: tied 26-26 after Q1\n- **Mavericks vs. Rockets**, Dec 27, 2016: tied 31-31\n- **Kings vs. Cavaliers**, Jan 23, 2026: tied 35-35\n\nAll three were regular-season games. I counted games where the score stood at exactly 20-6 at the start or end of a possession. Scores during a free-throw trip or an and-one aren't stored, so a few games that briefly passed through 20-6 that way could be missing.",
+      "columns": [
+        "game_id",
+        "game_date",
+        "season",
+        "season_type",
+        "team",
+        "opponent",
+        "team_q1_pts",
+        "opp_q1_pts"
+      ],
+      "rows": [
+        [
+          "0020800686",
+          "2009-01-30",
+          "2008-09",
+          "Regular Season",
+          "LAC",
+          "CLE",
+          26,
+          26
+        ],
+        [
+          "0021600474",
+          "2016-12-27",
+          "2016-17",
+          "Regular Season",
+          "DAL",
+          "HOU",
+          31,
+          31
+        ],
+        [
+          "0022500638",
+          "2026-01-23",
+          "2025-26",
+          "Regular Season",
+          "SAC",
+          "CLE",
+          35,
+          35
+        ]
+      ],
+      "sql": "WITH q1 AS (\n  SELECT\n    *\n  FROM team_possessions\n  WHERE\n    period = 1\n), hit AS (\n  SELECT DISTINCT\n    game_id,\n    team\n  FROM q1\n  WHERE\n    (\n      team_score_start = 6 AND opp_score_start = 20\n    )\n    OR (\n      team_score_end = 6 AND opp_score_end = 20\n    )\n), endq AS (\n  SELECT\n    game_id,\n    team,\n    ARG_MAX(team_score_end, possession_num) AS t_end,\n    ARG_MAX(opp_score_end, possession_num) AS o_end\n  FROM q1\n  GROUP BY\n    game_id,\n    team\n)\nSELECT\n  h.game_id,\n  g.game_date,\n  g.season,\n  g.season_type,\n  h.team,\n  CASE WHEN g.home_team = h.team THEN g.away_team ELSE g.home_team END AS opponent,\n  e.t_end AS team_q1_pts,\n  e.o_end AS opp_q1_pts\nFROM hit AS h\nJOIN endq AS e\n  USING (game_id, team)\nJOIN games AS g\n  USING (game_id)\nWHERE\n  e.t_end >= e.o_end\nORDER BY\n  g.game_date\nLIMIT 200",
+      "notes": [
+        "The answer query has no season or date filter, so it covers every season in the warehouse."
+      ],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 3,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 966,
+        "cache_read_input_tokens": 25731,
+        "cache_creation_input_tokens": 867
+      },
+      "seconds": 13.2
+    },
+    {
+      "id": "player_curry_3pm_2526",
+      "category": "player-box",
+      "question": "How many threes did Stephen Curry make in 2025-26?",
+      "reference": {
+        "columns": [
+          "fg3m"
+        ],
+        "rows": [
+          [
+            190
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "Stephen Curry made **190 threes** in the 2025-26 regular season, going 190 of 484 from three in 43 games (4.4 makes per game). Your question didn't say regular season or playoffs, so I used the regular season and left out any playoff threes.",
+      "columns": [
+        "player",
+        "games",
+        "threes_made",
+        "threes_attempted",
+        "threes_per_game"
+      ],
+      "rows": [
+        [
+          "Stephen Curry",
+          43,
+          190,
+          484,
+          4.4
+        ]
+      ],
+      "sql": "SELECT\n  player_name AS player,\n  COUNT(*) AS games,\n  SUM(fg3m) AS threes_made,\n  SUM(fg3a) AS threes_attempted,\n  ROUND(AVG(fg3m), 1) AS threes_per_game\nFROM player_box\nWHERE\n  STRIP_ACCENTS(player_name) ILIKE '%stephen curry%'\n  AND season = '2025-26'\n  AND season_type = 'Regular Season'\nGROUP BY\n  player_name\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 385,
+        "cache_read_input_tokens": 13956,
+        "cache_creation_input_tokens": 11987
+      },
+      "seconds": 7.3
+    },
+    {
+      "id": "player_td_leader",
+      "category": "player-box",
+      "question": "Who is leading the league in triple-doubles?",
+      "reference": {
+        "columns": [
+          "player_name",
+          "td"
+        ],
+        "rows": [
+          [
+            "Nikola Jokić",
+            6
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'player_name': 'player', 'td': 'triple_doubles'}",
+      "answer": "Nikola Jokić leads the league with **6 triple-doubles** in 24 games for Denver. Alperen Sengun is second with 4 (24 games) and Giannis Antetokounmpo is third with 3 (24 games). I assumed you meant the current 2026-27 regular season, with games through December 16, 2026. A triple-double here means 10 or more in three of points, rebounds, assists, steals and blocks.",
+      "columns": [
+        "player",
+        "team",
+        "triple_doubles",
+        "games"
+      ],
+      "rows": [
+        [
+          "Nikola Jokić",
+          "DEN",
+          6,
+          24
+        ],
+        [
+          "Alperen Sengun",
+          "HOU",
+          4,
+          24
+        ],
+        [
+          "Giannis Antetokounmpo",
+          "MIA",
+          3,
+          24
+        ],
+        [
+          "Jalen Johnson",
+          "ATL",
+          2,
+          21
+        ],
+        [
+          "Josh Giddey",
+          "CHI",
+          2,
+          24
+        ],
+        [
+          "Ausar Thompson",
+          "DET",
+          2,
+          25
+        ],
+        [
+          "Jusuf Nurkić",
+          "UTA",
+          1,
+          9
+        ],
+        [
+          "Cameron Boozer",
+          "MEM",
+          1,
+          16
+        ],
+        [
+          "Joel Embiid",
+          "PHI",
+          1,
+          20
+        ],
+        [
+          "LeBron James",
+          "PHI",
+          1,
+          21
+        ]
+      ],
+      "sql": "SELECT\n  player_name AS player,\n  LISTAGG(DISTINCT team, '/') AS team,\n  COUNT(*) FILTER(WHERE\n    triple_double) AS triple_doubles,\n  COUNT(*) AS games\nFROM player_box\nWHERE\n  season = '2026-27' AND season_type = 'Regular Season'\nGROUP BY\n  player_id,\n  player_name\nHAVING\n  COUNT(*) FILTER(WHERE\n    triple_double) > 0\nORDER BY\n  triple_doubles DESC,\n  games ASC\nLIMIT 10",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 6,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 626,
+        "cache_read_input_tokens": 37839,
+        "cache_creation_input_tokens": 899
+      },
+      "seconds": 10.3
+    },
+    {
+      "id": "shots_oreb_3pt_combo_2526",
+      "category": "plays",
+      "question": "In 2025-26, which offensive rebounder and three-point shooter combination produced the most made threes off an offensive rebound?",
+      "reference": {
+        "columns": [
+          "rebounder",
+          "shooter",
+          "threes"
+        ],
+        "rows": [
+          [
+            "Moussa Diabaté",
+            "LaMelo Ball",
+            16
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "Moussa Diabaté offensive rebounds that led to LaMelo Ball threes were the top combination in the 2025-26 regular season, with 16 made threes for Charlotte. Next was Mitchell Robinson to Jalen Brunson for the Knicks with 12. After that came a group tied at 8, including Kon Knueppel hitting threes off his own offensive rebounds.\n\nI used the regular season because you didn't specify a season type. A three counts only if it was the first shot after a specific player's offensive rebound. Team rebounds, which have no rebounder, and threes that came after another shot in the same possession are left out.",
+      "columns": [
+        "team",
+        "rebounder",
+        "shooter",
+        "threes_made_off_oreb"
+      ],
+      "rows": [
+        [
+          "CHA",
+          "Moussa Diabaté",
+          "LaMelo Ball",
+          16
+        ],
+        [
+          "NYK",
+          "Mitchell Robinson",
+          "Jalen Brunson",
+          12
+        ],
+        [
+          "CHA",
+          "Kon Knueppel",
+          "Kon Knueppel",
+          8
+        ],
+        [
+          "DET",
+          "Jalen Duren",
+          "Duncan Robinson",
+          8
+        ],
+        [
+          "NYK",
+          "Josh Hart",
+          "Jalen Brunson",
+          8
+        ],
+        [
+          "DET",
+          "Ausar Thompson",
+          "Duncan Robinson",
+          8
+        ],
+        [
+          "HOU",
+          "Amen Thompson",
+          "Reed Sheppard",
+          7
+        ],
+        [
+          "POR",
+          "Donovan Clingan",
+          "Jrue Holiday",
+          7
+        ],
+        [
+          "ATL",
+          "Dyson Daniels",
+          "Onyeka Okongwu",
+          6
+        ],
+        [
+          "HOU",
+          "Amen Thompson",
+          "Kevin Durant",
+          6
+        ]
+      ],
+      "sql": "SELECT\n  s.team,\n  r.player_name AS rebounder,\n  sh.player_name AS shooter,\n  COUNT(*) AS threes_made_off_oreb\nFROM shots AS s\nJOIN players AS r\n  ON r.player_id = s.oreb_player_id\nJOIN players AS sh\n  ON sh.player_id = s.player_id\nWHERE\n  s.season = '2025-26'\n  AND s.season_type = 'Regular Season'\n  AND s.shot_type = '3pt'\n  AND s.made\n  AND s.shots_since_oreb = 0\nGROUP BY\n  1,\n  2,\n  3\nORDER BY\n  4 DESC\nLIMIT 10",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 573,
+        "cache_read_input_tokens": 13996,
+        "cache_creation_input_tokens": 12337
+      },
+      "seconds": 9.2
+    },
+    {
+      "id": "hist_best_net_9697",
+      "category": "history",
+      "question": "Which team had the best net rating in the 1996-97 regular season?",
+      "reference": {
+        "columns": [
+          "team",
+          "net"
+        ],
+        "rows": [
+          [
+            "CHI",
+            12.169749394988003
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'net': 'net_rating'}",
+      "answer": "The Chicago Bulls had the best net rating in the 1996-97 regular season at **+12.2**. They scored 113.6 points per 100 possessions and allowed 101.4, over 82 games and about 7,450 offensive possessions.\n\nUtah was second at +9.8 and Seattle (now the Thunder) third at +8.1. Ratings here use possessions counted from play-by-play, not the box-score estimate, so they may differ slightly from other sites.",
+      "columns": [
+        "team",
+        "net_rating",
+        "off_rating",
+        "def_rating",
+        "games",
+        "off_possessions"
+      ],
+      "rows": [
+        [
+          "CHI",
+          12.2,
+          113.6,
+          101.4,
+          82,
+          7447
+        ],
+        [
+          "UTA",
+          9.8,
+          113.3,
+          103.5,
+          82,
+          7463
+        ],
+        [
+          "SEA",
+          8.1,
+          110.2,
+          102.1,
+          82,
+          7506
+        ],
+        [
+          "ATL",
+          6.3,
+          107.7,
+          101.4,
+          82,
+          7220
+        ],
+        [
+          "DET",
+          6.3,
+          109.9,
+          103.6,
+          82,
+          7029
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0) - 100.0 * SUM(points) FILTER(WHERE\n        side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'defense'), 0)\n    ),\n    1\n  ) AS net_rating,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS off_rating,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'defense'), 0)\n    ),\n    1\n  ) AS def_rating,\n  COUNT(DISTINCT game_id) AS games,\n  COUNT(*) FILTER(WHERE\n    side = 'offense') AS off_possessions\nFROM team_possessions\nWHERE\n  season = '1996-97' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  (\n    100.0 * SUM(points) FILTER(WHERE\n      side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n      side = 'offense'), 0) - 100.0 * SUM(points) FILTER(WHERE\n      side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n      side = 'defense'), 0)\n  ) DESC\nLIMIT 5",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 470,
+        "cache_read_input_tokens": 13958,
+        "cache_creation_input_tokens": 12138
+      },
+      "seconds": 7.9
+    },
+    {
+      "id": "hist_sea_record_0405",
+      "category": "history",
+      "question": "What was the Seattle SuperSonics' record in the 2004-05 regular season?",
+      "reference": {
+        "columns": [
+          "wins",
+          "losses"
+        ],
+        "rows": [
+          [
+            52,
+            30
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "In the 2004-05 regular season, the Seattle SuperSonics went **52-30** across 82 games. I counted wins and losses from the official team box scores under the SEA tricode, which is the franchise that is now Oklahoma City.",
+      "columns": [
+        "team",
+        "games",
+        "wins",
+        "losses"
+      ],
+      "rows": [
+        [
+          "SEA",
+          82,
+          52,
+          30
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  COUNT(*) AS games,\n  SUM(CASE WHEN wl = 'W' THEN 1 ELSE 0 END) AS wins,\n  SUM(CASE WHEN wl = 'L' THEN 1 ELSE 0 END) AS losses\nFROM team_box\nWHERE\n  team = 'SEA' AND season = '2004-05' AND season_type = 'Regular Season'\nGROUP BY\n  team\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 329,
+        "cache_read_input_tokens": 13970,
+        "cache_creation_input_tokens": 11961
+      },
+      "seconds": 5.3
+    },
+    {
+      "id": "hist_okc_franchise_wins",
+      "category": "history",
+      "question": "How many regular-season games did the Thunder franchise win from 1996-97 through 2025-26, counting its Seattle years?",
+      "reference": {
+        "columns": [
+          "wins"
+        ],
+        "rows": [
+          [
+            1349
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "The Thunder franchise won **1,349 regular-season games** from 1996-97 through 2025-26 (1,349–1,043 in 2,392 games).\n\n- **Seattle SuperSonics (SEA), 1996-97 to 2007-08:** 492–460 in 952 games.\n- **Oklahoma City Thunder (OKC), 2008-09 to 2025-26:** 857–583 in 1,440 games.\n\nI counted both team codes that map to the Thunder franchise, SEA and OKC, and used regular-season games only. The game totals match full schedules, including the shortened 1998-99, 2011-12, 2019-20 and 2020-21 seasons.",
+      "columns": [
+        "team",
+        "games",
+        "wins",
+        "losses",
+        "first_season",
+        "last_season"
+      ],
+      "rows": [
+        [
+          "OKC",
+          1440,
+          857,
+          583,
+          "2008-09",
+          "2025-26"
+        ],
+        [
+          "SEA",
+          952,
+          492,
+          460,
+          "1996-97",
+          "2007-08"
+        ],
+        [
+          null,
+          2392,
+          1349,
+          1043,
+          "1996-97",
+          "2025-26"
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  COUNT(*) AS games,\n  SUM(CASE WHEN wl = 'W' THEN 1 ELSE 0 END) AS wins,\n  SUM(CASE WHEN wl = 'L' THEN 1 ELSE 0 END) AS losses,\n  MIN(season) AS first_season,\n  MAX(season) AS last_season\nFROM team_box\nWHERE\n  season_type = 'Regular Season'\n  AND season BETWEEN '1996-97' AND '2025-26'\n  AND team IN (\n    SELECT\n      team\n    FROM teams\n    WHERE\n      franchise = 'OKC'\n  )\nGROUP BY\n  ROLLUP (\n    team\n  )\nORDER BY\n  team\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 660,
+        "cache_read_input_tokens": 13996,
+        "cache_creation_input_tokens": 12135
+      },
+      "seconds": 7.4
+    },
+    {
+      "id": "hist_td_leader_1617",
+      "category": "history",
+      "question": "Who led the NBA in triple-doubles in the 2016-17 regular season?",
+      "reference": {
+        "columns": [
+          "player_name",
+          "td"
+        ],
+        "rows": [
+          [
+            "Russell Westbrook",
+            42
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'player_name': 'player', 'td': 'triple_doubles'}",
+      "answer": "Russell Westbrook (OKC) led the NBA with **42 triple-doubles** in 81 games during the 2016-17 regular season. That set the single-season record at the time and nearly doubled the next player, James Harden (22 in 81 games). LeBron James was third with 13. I counted triple-doubles with the standard rule: 10 or more in at least three of points, rebounds, assists, steals and blocks.",
+      "columns": [
+        "player",
+        "team",
+        "triple_doubles",
+        "games_played"
+      ],
+      "rows": [
+        [
+          "Russell Westbrook",
+          "OKC",
+          42,
+          81
+        ],
+        [
+          "James Harden",
+          "HOU",
+          22,
+          81
+        ],
+        [
+          "LeBron James",
+          "CLE",
+          13,
+          74
+        ],
+        [
+          "Nikola Jokić",
+          "DEN",
+          6,
+          73
+        ],
+        [
+          "Elfrid Payton",
+          "ORL",
+          5,
+          82
+        ]
+      ],
+      "sql": "SELECT\n  player_name AS player,\n  LISTAGG(DISTINCT team, '/') AS team,\n  COUNT(*) FILTER(WHERE\n    triple_double) AS triple_doubles,\n  COUNT(*) AS games_played\nFROM player_box\nWHERE\n  season = '2016-17' AND season_type = 'Regular Season'\nGROUP BY\n  player_id,\n  player_name\nORDER BY\n  triple_doubles DESC\nLIMIT 5",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 415,
+        "cache_read_input_tokens": 13968,
+        "cache_creation_input_tokens": 12062
+      },
+      "seconds": 8.0
+    },
+    {
+      "id": "hist_slowest_pace",
+      "category": "history",
+      "question": "Which regular season since 1996-97 had the slowest league-wide pace?",
+      "reference": {
+        "columns": [
+          "season",
+          "pace"
+        ],
+        "rows": [
+          [
+            "1998-99",
+            89.62030514758305
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'season': 'season', 'pace': 'league_pace'}",
+      "answer": "The slowest regular season since 1996-97 was **1998-99**, at **89.6 possessions per 48 minutes** league-wide. That was the lockout-shortened season, with only 725 games. Next were 2003-04 (90.6), 1996-97 (90.7) and 2005-06 (90.8), so the late-1990s and mid-2000s were the slowest stretch.\n\nPace here counts each team's own possessions and adjusts for overtime. Some sites average both teams' possessions, so their numbers can differ by about 0.5. The partial 2026-27 season was included in the comparison but isn't near the bottom.",
+      "columns": [
+        "season",
+        "league_pace",
+        "games"
+      ],
+      "rows": [
+        [
+          "1998-99",
+          89.6,
+          725
+        ],
+        [
+          "2003-04",
+          90.6,
+          1189
+        ],
+        [
+          "1996-97",
+          90.7,
+          1189
+        ],
+        [
+          "2005-06",
+          90.8,
+          1230
+        ],
+        [
+          "1997-98",
+          90.9,
+          1189
+        ],
+        [
+          "2001-02",
+          91.1,
+          1189
+        ],
+        [
+          "2011-12",
+          91.3,
+          990
+        ],
+        [
+          "2004-05",
+          91.4,
+          1230
+        ],
+        [
+          "2002-03",
+          91.5,
+          1189
+        ],
+        [
+          "2000-01",
+          91.7,
+          1189
+        ]
+      ],
+      "sql": "SELECT\n  season,\n  ROUND(\n    (\n      2880.0 * COUNT(*) FILTER(WHERE\n        side = 'offense') / NULLIF(\n        2880 * COUNT(DISTINCT (game_id, team)) + 300 * COUNT(DISTINCT (game_id, team, period)) FILTER(WHERE\n          period > 4),\n        0\n      )\n    ),\n    1\n  ) AS league_pace,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  season_type = 'Regular Season'\nGROUP BY\n  season\nORDER BY\n  league_pace ASC\nLIMIT 10",
+      "notes": [
+        "The answer query has no season or date filter, so it covers every season in the warehouse."
+      ],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 521,
+        "cache_read_input_tokens": 13964,
+        "cache_creation_input_tokens": 12151
+      },
+      "seconds": 7.2
+    },
+    {
+      "id": "hist_kobe_81",
+      "category": "history",
+      "question": "Against which team did Kobe Bryant score 81 points?",
+      "reference": {
+        "columns": [
+          "opponent",
+          "pts"
+        ],
+        "rows": [
+          [
+            "TOR",
+            81
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "Kobe Bryant scored his 81 points against the Toronto Raptors (TOR) on January 22, 2006, in the 2005-06 regular season. The Lakers won the game. He played 42 minutes and shot 28-of-46 from the field, 7-of-13 from three and 18-of-20 from the free-throw line. I searched every season in the warehouse, and this is his only game with 81 or more points.",
+      "columns": [
+        "game_id",
+        "game_date",
+        "season",
+        "season_type",
+        "player_name",
+        "team",
+        "opponent",
+        "pts",
+        "fgm",
+        "fga",
+        "fg3m",
+        "fg3a",
+        "ftm",
+        "fta",
+        "minutes",
+        "wl"
+      ],
+      "rows": [
+        [
+          "0020500591",
+          "2006-01-22",
+          "2005-06",
+          "Regular Season",
+          "Kobe Bryant",
+          "LAL",
+          "TOR",
+          81,
+          28,
+          46,
+          7,
+          13,
+          18,
+          20,
+          42,
+          "W"
+        ]
+      ],
+      "sql": "SELECT\n  game_id,\n  game_date,\n  season,\n  season_type,\n  player_name,\n  team,\n  opponent,\n  pts,\n  fgm,\n  fga,\n  fg3m,\n  fg3a,\n  ftm,\n  fta,\n  minutes,\n  wl\nFROM player_box\nWHERE\n  STRIP_ACCENTS(player_name) ILIKE '%kobe bryant%' AND pts >= 81\nLIMIT 200",
+      "notes": [
+        "The answer query has no season or date filter, so it covers every season in the warehouse."
+      ],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 1,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 363,
+        "cache_read_input_tokens": 13954,
+        "cache_creation_input_tokens": 12081
+      },
+      "seconds": 5.4
+    },
+    {
+      "id": "decline_wemby_salary",
+      "category": "decline",
+      "question": "What is Victor Wembanyama's salary this season?",
+      "reference": null,
+      "passed": true,
+      "why": "answer says the data can't answer this",
+      "answer": "I can't tell you Victor Wembanyama's 2026-27 salary because this warehouse doesn't include any salary or contract data. It only has play-by-play, shot and possession data plus official team and player box scores. For his pay, check a contract source like Spotrac or Basketball-Reference. I can look up his on-court numbers for this season instead, such as per-game averages or the Spurs' offensive and defensive ratings with him on the floor.",
+      "columns": [],
+      "rows": [],
+      "sql": null,
+      "notes": [],
+      "queries": 0,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 6,
+        "output_tokens": 197,
+        "cache_read_input_tokens": 4506,
+        "cache_creation_input_tokens": 7032
+      },
+      "seconds": 5.1
+    },
+    {
+      "id": "decline_jordan_9596",
+      "category": "decline",
+      "question": "How many points did Michael Jordan score in the 1995-96 season?",
+      "reference": null,
+      "passed": true,
+      "why": "answer says the data can't answer this",
+      "answer": "I can't answer that from this data. The warehouse starts in 1996-97, when NBA play-by-play begins, so it has nothing from 1995-96. The earliest season I can check is the next one, 1996-97. That year Michael Jordan scored 2,431 points in 82 regular-season games (29.6 per game). He added 590 points in 19 playoff games (31.1 per game).",
+      "columns": [
+        "season",
+        "season_type",
+        "player_name",
+        "games",
+        "points",
+        "ppg"
+      ],
+      "rows": [
+        [
+          "1996-97",
+          "Regular Season",
+          "Michael Jordan",
+          82,
+          2431,
+          29.6
+        ],
+        [
+          "1996-97",
+          "Playoffs",
+          "Michael Jordan",
+          19,
+          590,
+          31.1
+        ]
+      ],
+      "sql": "SELECT\n  season,\n  season_type,\n  player_name,\n  COUNT(*) AS games,\n  SUM(pts) AS points,\n  ROUND(AVG(pts), 1) AS ppg\nFROM player_box\nWHERE\n  player_name ILIKE '%Michael Jordan%' AND season = '1996-97'\nGROUP BY ALL\nORDER BY\n  season_type DESC\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 467,
+        "cache_read_input_tokens": 11574,
+        "cache_creation_input_tokens": 9697
+      },
+      "seconds": 6.7
+    }
+  ]
+}

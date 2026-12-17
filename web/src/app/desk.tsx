@@ -24,8 +24,8 @@ const EXAMPLES = [
   "Which rebounder-to-shooter duos have made the most threes off offensive rebounds since 2024-25?",
   "Which teams have come back from 15+ down in the first half to win most often this season?",
   "Who assists the most corner threes this season, and who is shooting them?",
-  "Which teams score most efficiently right after forcing a turnover, and how has that changed from last season?",
-  "How has the corner three's share of all made threes moved since 2021-22?",
+  "How does the 1996-97 Bulls' net rating rank among every team since?",
+  "How has the corner three's share of all made threes moved since 1996-97?",
 ];
 
 /** Wall-clock stamp for event handlers (kept out of render). */

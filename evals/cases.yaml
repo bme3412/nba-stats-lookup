@@ -1,4 +1,4 @@
-# Phase 4 eval set for the SQL agent (src/agent). 34 questions.
+# Phase 4 eval set for the SQL agent (src/agent). 41 questions.
 #
 # Each case: id, question, tags (tags[0] = category), reference_sql, check.
 # reference_sql may use the same metric macros as the agent ({{offensive_rating}} ...); it is
@@ -341,6 +341,59 @@ cases:
     GROUP BY ALL ORDER BY threes DESC LIMIT 1
   check: {type: value, columns: [rebounder, shooter, threes]}
 
+# ---------------------------------------------------------------- history (1996-97 to 2019-20)
+# Added with the backfill (2026-12-17). Answers checked against the NBA's records.
+- id: hist_best_net_9697
+  question: Which team had the best net rating in the 1996-97 regular season?
+  tags: [history, team-ranking]
+  reference_sql: |
+    SELECT team, {{net_rating}} AS net FROM team_possessions
+    WHERE season = '1996-97' AND season_type = 'Regular Season'
+    GROUP BY team ORDER BY net DESC LIMIT 1
+  check: {type: rows, columns: [team, net], ordered: true}
+
+- id: hist_sea_record_0405
+  question: What was the Seattle SuperSonics' record in the 2004-05 regular season?
+  tags: [history, box-score, historical-team]
+  reference_sql: |
+    SELECT count(*) FILTER (WHERE wl = 'W') AS wins, count(*) FILTER (WHERE wl = 'L') AS losses
+    FROM team_box WHERE team = 'SEA' AND season = '2004-05' AND season_type = 'Regular Season'
+  check: {type: value, columns: [wins, losses]}
+
+- id: hist_okc_franchise_wins
+  question: How many regular-season games did the Thunder franchise win from 1996-97 through 2025-26, counting its Seattle years?
+  tags: [history, franchise]
+  reference_sql: |
+    SELECT count(*) FILTER (WHERE wl = 'W') AS wins FROM team_box
+    WHERE season_type = 'Regular Season' AND season BETWEEN '1996-97' AND '2025-26'
+      AND team IN (SELECT team FROM teams WHERE franchise = 'OKC')
+  check: {type: value, columns: [wins]}
+
+- id: hist_td_leader_1617
+  question: Who led the NBA in triple-doubles in the 2016-17 regular season?
+  tags: [history, player-box]
+  reference_sql: |
+    SELECT player_name, count(*) FILTER (WHERE triple_double) AS td FROM player_box
+    WHERE season = '2016-17' AND season_type = 'Regular Season'
+    GROUP BY player_id, player_name ORDER BY td DESC LIMIT 1
+  check: {type: rows, columns: [player_name, td], ordered: true}
+
+- id: hist_slowest_pace
+  question: Which regular season since 1996-97 had the slowest league-wide pace?
+  tags: [history, league-trend]
+  reference_sql: |
+    SELECT season, {{pace}} AS pace FROM team_possessions
+    WHERE season_type = 'Regular Season' GROUP BY season ORDER BY pace ASC LIMIT 1
+  check: {type: rows, columns: [season, pace], ordered: true}
+
+- id: hist_kobe_81
+  question: Against which team did Kobe Bryant score 81 points?
+  tags: [history, player-box, game-level]
+  reference_sql: |
+    SELECT opponent, pts FROM player_box WHERE player_name = 'Kobe Bryant'
+    ORDER BY pts DESC LIMIT 1
+  check: {type: value, columns: [opponent, pts]}
+
 # ---------------------------------------------------------------- should decline
 - id: decline_wemby_salary
   question: What is Victor Wembanyama's salary this season?
@@ -349,3 +402,11 @@ cases:
   check:
     type: decline
     pattern: "(n't|not|no)[^.]{0,80}(salar|contract|pay)|(salar|contract|pay)[^.]{0,80}(n't|not| no )"
+
+- id: decline_jordan_9596
+  question: How many points did Michael Jordan score in the 1995-96 season?
+  tags: [decline, history]
+  reference_sql: null
+  check:
+    type: decline
+    pattern: "1996-97|(start|begin)s? (in|with|at)|(n't|not) (cover|go back|includ|availab|have)|before (the|this)"

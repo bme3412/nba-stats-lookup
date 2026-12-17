@@ -1,4 +1,4 @@
-# Eval cases: SQL agent (34)
+# Eval cases: SQL agent (41)
 
 Reference answers are re-run at eval time; the values below are from the warehouse as of 2026-12-17.
 Grading: the agent's final result table is compared to the reference query's result by values (any column names). Numbers match within max(0.051, 0.5%); team names map to tricodes.
@@ -39,6 +39,13 @@ Grading: the agent's final result table is compared to the reference query's res
 | 32 | `player_td_leader` | player-box | rows: player_name, td | Nikola Jokić, 6 |
 | 33 | `decline_wemby_salary` | decline | decline | should say salaries aren't in the data |
 | 34 | `shots_oreb_3pt_combo_2526` | plays | value: rebounder, shooter, threes | Moussa Diabaté → LaMelo Ball, 16 |
+| 35 | `hist_best_net_9697` | history | rows: team, net | CHI, 12.2 |
+| 36 | `hist_sea_record_0405` | history | value: wins, losses | 52-30 |
+| 37 | `hist_okc_franchise_wins` | history | value: wins | 1,349 |
+| 38 | `hist_td_leader_1617` | history | rows: player_name, td | Russell Westbrook, 42 |
+| 39 | `hist_slowest_pace` | history | rows: season, pace | 1998-99, 89.6 |
+| 40 | `hist_kobe_81` | history | value: opponent, pts | TOR, 81 |
+| 41 | `decline_jordan_9596` | decline | decline | should say the data starts in 1996-97 |
 
 ## 1. cur_best_ortg
 
@@ -457,3 +464,77 @@ GROUP BY ALL ORDER BY threes DESC LIMIT 1
 
 From a real question the agent could not answer before the `shots` table. "Off an offensive rebound" = the first shot after it (`shots_since_oreb = 0`).
 
+## 35. hist_best_net_9697
+
+````text
+Which team had the best net rating in the 1996-97 regular season?
+````
+
+````sql
+SELECT team, {{net_rating}} AS net FROM team_possessions
+WHERE season = '1996-97' AND season_type = 'Regular Season'
+GROUP BY team ORDER BY net DESC LIMIT 1
+````
+
+## 36. hist_sea_record_0405
+
+````text
+What was the Seattle SuperSonics' record in the 2004-05 regular season?
+````
+
+````sql
+SELECT count(*) FILTER (WHERE wl = 'W') AS wins, count(*) FILTER (WHERE wl = 'L') AS losses
+FROM team_box WHERE team = 'SEA' AND season = '2004-05' AND season_type = 'Regular Season'
+````
+
+## 37. hist_okc_franchise_wins
+
+````text
+How many regular-season games did the Thunder franchise win from 1996-97 through 2025-26, counting its Seattle years?
+````
+
+````sql
+SELECT count(*) FILTER (WHERE wl = 'W') AS wins FROM team_box
+WHERE season_type = 'Regular Season' AND season BETWEEN '1996-97' AND '2025-26'
+  AND team IN (SELECT team FROM teams WHERE franchise = 'OKC')
+````
+
+## 38. hist_td_leader_1617
+
+````text
+Who led the NBA in triple-doubles in the 2016-17 regular season?
+````
+
+````sql
+SELECT player_name, count(*) FILTER (WHERE triple_double) AS td FROM player_box
+WHERE season = '2016-17' AND season_type = 'Regular Season'
+GROUP BY player_id, player_name ORDER BY td DESC LIMIT 1
+````
+
+## 39. hist_slowest_pace
+
+````text
+Which regular season since 1996-97 had the slowest league-wide pace?
+````
+
+````sql
+SELECT season, {{pace}} AS pace FROM team_possessions
+WHERE season_type = 'Regular Season' GROUP BY season ORDER BY pace ASC LIMIT 1
+````
+
+## 40. hist_kobe_81
+
+````text
+Against which team did Kobe Bryant score 81 points?
+````
+
+````sql
+SELECT opponent, pts FROM player_box WHERE player_name = 'Kobe Bryant'
+ORDER BY pts DESC LIMIT 1
+````
+
+## 41. decline_jordan_9596
+
+````text
+How many points did Michael Jordan score in the 1995-96 season?
+````
