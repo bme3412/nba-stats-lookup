@@ -139,12 +139,14 @@ def _replace_limit(tree: exp.Query, n: int) -> exp.Query:
 # ---------------------------------------------------------------- execution
 
 def connect(path=None) -> duckdb.DuckDBPyConnection:
-    """Read-only, no file/network access from SQL, settings locked."""
-    con = duckdb.connect(str(path or DB_PATH), read_only=True,
-                         config={"enable_external_access": False})
-    con.execute("SET enable_progress_bar = false")
-    con.execute("SET lock_configuration = true")
-    return con
+    """Read-only, no file/network access from SQL, settings locked.
+
+    Settings go in the connect config, not SET afterwards: connections to one file in a
+    process share a database instance, so a later SET would hit the earlier lock (the API
+    holds one connection per session). The progress bar is already off in Python.
+    """
+    return duckdb.connect(str(path or DB_PATH), read_only=True,
+                          config={"enable_external_access": False, "lock_configuration": True})
 
 
 @dataclass

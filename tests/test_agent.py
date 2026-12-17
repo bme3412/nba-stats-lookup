@@ -185,3 +185,14 @@ def test_follow_ups_are_split_from_the_reply(db):
     ans = agent.ask("q", on_event=events.append)
     assert ans.text == "One game." and ans.follow_ups == ["More?", "Less?"]
     assert events == ["Thinking", "Running query 1", "Query 1 returned 1 row"]
+
+
+def test_connections_can_coexist_and_stay_locked(db):
+    # The API keeps one connection per session open; a second connect() must still work.
+    a, b = connect(db), connect(db)
+    assert b.execute("SELECT count(*) FROM games").fetchone()[0] >= 1
+    for sql in ("SET lock_configuration = false", "SET enable_external_access = true"):
+        with pytest.raises(duckdb.Error):
+            b.execute(sql)
+    a.close()
+    b.close()
