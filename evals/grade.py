@@ -150,19 +150,20 @@ def grade_case(case: dict, ref, answer: dict) -> tuple[bool, str]:
         return False, "reference query returned no rows (fix the case)"
 
     if chk["type"] == "value":
-        rr = ref_rows[0]
+        # every reference row (usually one) must be found: values in the table or the text
         cells = [v for r in ag_rows for v in r]
         text_nums = [float(x.replace(",", "")) for x in NUM_RE.findall(text)]
         misses = []
-        for c in chk["columns"]:
-            b = rr[ref_cols.index(c)]
-            if any(cell_eq(a, b) for a in cells):
-                continue
-            if is_num(b) and any(num_eq(x, float(b)) for x in text_nums):
-                continue
-            if not is_num(b) and mentions(text, b):
-                continue
-            misses.append(f"{c}={b}")
+        for rr in ref_rows[:10]:
+            for c in chk["columns"]:
+                b = rr[ref_cols.index(c)]
+                if any(cell_eq(a, b) for a in cells):
+                    continue
+                if is_num(b) and any(num_eq(x, float(b)) for x in text_nums):
+                    continue
+                if not is_num(b) and mentions(text, b):
+                    continue
+                misses.append(f"{c}={b}")
         return (not misses), ("all values found" if not misses
                               else "missing " + ", ".join(misses))
 

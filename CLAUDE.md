@@ -11,7 +11,7 @@ Work phase by phase. Stop for the user's review at the end of each phase.
 - Later phases: FastAPI, then a Next.js UI.
 
 ## Scope
-- Seasons: 2021-22 through 2025-26, plus 2026-27 (current season).
+- Seasons: 1996-97 (the start of NBA play-by-play) through 2025-26, plus 2026-27 (current season).
 - Season types: Regular Season and Playoffs only. Play-in games (game_id prefix `005`) and the
   NBA Cup championship game (it does not count toward regular-season stats) are excluded.
 
@@ -23,7 +23,11 @@ Work phase by phase. Stop for the user's review at the end of each phase.
 - **Team abbreviations:** NBA official tricodes, uppercase:
   ATL BOS BKN CHA CHI CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL MIN NOP NYK OKC ORL
   PHI PHX POR SAC SAS TOR UTA WAS. Always `BKN` (not BRK), `PHX` (not PHO), `CHA` (not CHO),
-  `GSW`, `NOP`, `NYK`, `SAS`, `UTA`, `WAS`. Map any other spelling at load time.
+  `GSW`, `NOP`, `NYK`, `SAS`, `UTA`, `WAS`. Map any other *spelling* at load time.
+- **Historical teams (decided 2026-12-17):** `team` is the tricode the team played under that
+  season (SEA, VAN, NJN, CHH, NOH, NOK, ...), never rewritten to today's code. `teams.franchise`
+  maps every tricode to today's franchise by NBA team id (SEA -> OKC, VAN -> MEM, NJN -> BKN,
+  CHH -> CHA, NOH/NOK -> NOP); `teams.is_current` marks today's 30.
 - **game_id:** 10-character string with leading zeros (`'0022400001'`), never an int.
 - **Current season:** 2026-27. Queries default to it, and answers say so.
 
@@ -46,6 +50,12 @@ after offensive rebounds.
   possession if it has the ball, else its next one.
 - Flagrant, clear-path, transition-take and away-from-play FTs: the fouled team keeps the ball.
 - Dead-ball team rebounds between free throws are ignored.
+- A rebound logged after a made basket is ignored, except a player rebound labelled offensive by
+  the scoring team (a putback's rebound logged late): it counts for the scoring possession.
+- An offensive rebound (feed label) for a team that lost the ball at most 3 s earlier (turnover or
+  opponent's rebound) was logged late: it counts for that team's just-finished possession.
+- A held ball on a missed shot won by the defense, followed by a rebound the feed labels
+  defensive, is a defensive rebound ending the shooting team's possession.
 - `n_off_rebounds` counts player + team OREBs; `n_team_off_rebounds` is the team part.
   Box-score OREB = `n_off_rebounds - n_team_off_rebounds`.
 - Time after a period's last logged event, when no further possession is logged (for example a
@@ -68,10 +78,17 @@ after offensive rebounds.
 Full rules: the docstring of `src/etl/parse_possessions.py`. Keep it and this section in agreement.
 
 ## Data sources
-- **Past seasons (2021-22 to 2025-26):** bulk files from github.com/shufinskiy/nba_data,
-  downloaded once to `data/raw/<source>/<season>/`.
-  - `cdnnba` (cdn.nba.com play-by-play) is the primary source: the same format as the
-    current-season feed, so one parser covers every season.
+- **Past seasons:** bulk files from github.com/shufinskiy/nba_data, downloaded once to
+  `data/raw/<source>/<season>/`.
+  - 2020-21 to 2025-26: `cdnnba` (cdn.nba.com play-by-play), the same format as the
+    current-season feed.
+  - 1996-97 to 2019-20: `nbastatsv3` (stats.nba.com PlayByPlayV3), translated to the cdn format
+    by `src/etl/v3_adapter.py` so the same parser covers every season; shot zones/coordinates
+    from `shotdetail` (joined on game_id + GAME_EVENT_ID = actionNumber, 100% match in
+    1996-97). Calibrated on 2024-25, where both feeds exist: points/FGM/3PM/OREB match the box
+    in 100% of team-games, possessions within 0.06% of the cdn parse, lineups identical on
+    99.3% (offense) / 98.6% (both) of possessions. The old feed has no shot tags
+    (2ndchance, fastbreak, ...): those shot columns are NULL before 2020-21.
   - Any game in the official game log that is missing from the bulk files (2025-26 playoffs:
     the bulk file stops partway through the second round) is fetched from the live cdn feed
     via nba_api and cached to `data/raw/nba_api/<season>/pbp/`. `games.pbp_source` records
@@ -113,6 +130,16 @@ agrees with the feed, which confirms this. Phase 1 baseline exact-match rates: 2
 2022-23 98.9%, 2023-24 99.0%, 2024-25 99.6%, 2025-26 99.5%. Points, FGM and 3PM are exact in all
 but 2 games. Any new `parser` mismatch is a bug: fix the parser, or add an override only when
 the feed is provably wrong.
+
+**Older feed, 1996-97 to 2019-20 (accepted 2026-12-17):** the `nbastatsv3` feed sometimes logs
+events out of order, so the possession logic can put an offensive rebound on the wrong side.
+These are tagged `feed_order` and accepted, only for pre-2020-21 seasons and only when OREB is
+the sole difference and the feed's own offensive/defensive labels (from its running counts)
+match the box. Points, FGM and 3PM must still match; anything else stays `parser`.
+Backfill baseline (2026-12-17): 1996-97 to 2019-20 exact-match 98.0-100% per season (2017-18
+lowest, 2019-20 100%), 0 `parser` games in all 31 seasons, 79 `feed_order` games; the
+metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was never played
+(BOS @ IND, 2013-04-16, cancelled) and is excluded.
 
 ## Data rules
 - **Never hand-edit raw data.** Files under `data/raw/` are immutable once downloaded.
@@ -196,7 +223,8 @@ the feed is provably wrong.
 - `tests/`: pytest, including hand-checked games
 
 ## Commands
-- `make etl`: download (if missing) and build all seasons
+- `make etl`: download (if missing) and build all seasons. The warehouse is built into a new
+  file and swapped in, so a running API does not block it; restart the API afterwards.
 - `make nightly`: pull new current-season games and rebuild 2026-27
 - `make api` + `make web`: run the backend and the UI (http://localhost:3000)
 - `make ask Q="..."` (or `make ask` for interactive; follow-ups keep context)

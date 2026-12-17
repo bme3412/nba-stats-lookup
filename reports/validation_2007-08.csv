@@ -1,0 +1,7 @@
+game_id,game_date,team,pbp_source,pts,pbp_pts,raw_pts,fgm,pbp_fgm,raw_fgm,fg3m,pbp_fg3m,raw_fg3m,oreb,pbp_oreb,raw_oreb,oreb_label_conflicts,d_pts,d_fgm,d_fg3m,d_oreb,ok,cause
+0020700863,2008-02-29,NOH,nbastatsv3,110,110.0,110,37,37.0,37,9,9.0,9,7,6.0,7,0,0.0,0.0,0.0,-1.0,False,feed_order
+0020700863,2008-02-29,UTA,nbastatsv3,98,98.0,98,38,38.0,38,3,3.0,3,12,12.0,12,0,0.0,0.0,0.0,0.0,True,
+0020701110,2008-04-01,GSW,nbastatsv3,92,92.0,92,33,33.0,33,8,8.0,8,11,10.0,11,0,0.0,0.0,0.0,-1.0,False,feed_order
+0020701110,2008-04-01,SAS,nbastatsv3,116,116.0,116,49,49.0,49,11,11.0,11,10,10.0,10,0,0.0,0.0,0.0,0.0,True,
+0020701169,2008-04-09,CHA,nbastatsv3,107,107.0,107,41,41.0,41,8,8.0,8,13,13.0,13,0,0.0,0.0,0.0,0.0,True,
+0020701169,2008-04-09,NYK,nbastatsv3,109,109.0,109,46,46.0,46,9,9.0,9,19,18.0,19,1,0.0,0.0,0.0,-1.0,False,feed_label

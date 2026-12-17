@@ -240,8 +240,10 @@ def test_entity_search(tmp_path):
     from src.api.server import search_entities
     con = duckdb.connect(str(tmp_path / "e.duckdb"))
     con.execute((ROOT / "src" / "db" / "schema.sql").read_text())
-    con.execute("INSERT INTO teams VALUES (1,'DEN','Denver Nuggets','Denver','Nuggets'),"
-                "(2,'BOS','Boston Celtics','Boston','Celtics')")
+    con.execute("INSERT INTO teams VALUES "
+                "('DEN',1,'Denver Nuggets','Denver','Nuggets','DEN','2021-22','2026-27',true),"
+                "('BOS',2,'Boston Celtics','Boston','Celtics','BOS','2021-22','2026-27',true),"
+                "('SEA',3,'Seattle SuperSonics','Seattle','SuperSonics','OKC','1996-97','2007-08',false)")
     con.execute("INSERT INTO players VALUES (203999,'Nikola Jokić','2021-22','2026-27'),"
                 "(1,'Nikola Vučević','2021-22','2026-27'),(2,'Old Jokic','2021-22','2022-23')")
     names = [e["name"] for e in search_entities(con, "jokic", "player")]

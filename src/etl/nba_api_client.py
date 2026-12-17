@@ -82,6 +82,16 @@ def play_by_play(season: str, game_id: str) -> dict:
                   valid=finished)
 
 
+def play_by_play_v3(season: str, game_id: str) -> dict:
+    """stats.nba.com PlayByPlayV3 for one game (the source behind nba_data nbastatsv3), for
+    pre-2020-21 games the bulk file lacks. Empty responses are not cached."""
+    from nba_api.stats.endpoints import playbyplayv3
+
+    return cached(API_DIR / season / "pbpv3" / f"{game_id}.json",
+                  lambda: playbyplayv3.PlayByPlayV3(game_id=game_id, timeout=60).get_dict(),
+                  valid=lambda d: bool(d.get("game", {}).get("actions")))
+
+
 def all_players(refresh: bool = False) -> dict:
     from nba_api.stats.endpoints import commonallplayers
 

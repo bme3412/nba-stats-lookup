@@ -1,12 +1,16 @@
 -- Warehouse DDL. Tables are rebuilt from data/parquet/ by src/etl/load.py.
 -- Conventions (season format, team tricodes, possession definition): see CLAUDE.md.
 
-CREATE OR REPLACE TABLE teams (
-    team_id       BIGINT PRIMARY KEY,
-    team          VARCHAR NOT NULL,      -- official tricode, e.g. 'BOS'
-    full_name     VARCHAR,
+CREATE OR REPLACE TABLE teams (         -- every tricode used 1996-97 on, current and historical
+    team          VARCHAR PRIMARY KEY,   -- tricode as played, e.g. 'BOS', 'SEA', 'NJN'
+    team_id       BIGINT NOT NULL,       -- NBA team id: stays with the franchise when it moves
+    full_name     VARCHAR,               -- name under this tricode (latest if it changed)
     city          VARCHAR,
-    nickname      VARCHAR
+    nickname      VARCHAR,
+    franchise     VARCHAR NOT NULL,      -- today's tricode for that franchise: SEA -> OKC
+    first_season  VARCHAR,               -- seasons this tricode appears in the warehouse
+    last_season   VARCHAR,
+    is_current    BOOLEAN NOT NULL       -- one of today's 30 teams
 );
 
 CREATE OR REPLACE TABLE players (
@@ -83,16 +87,16 @@ CREATE OR REPLACE TABLE shots (          -- one row per field-goal attempt (from
     made               BOOLEAN NOT NULL,
     points             INTEGER NOT NULL,
     area               VARCHAR,           -- feed area (missing in the 2026-27 live feed)
-    corner3            BOOLEAN NOT NULL,
+    corner3            BOOLEAN,           -- NULL: an old-feed three with no zone or coordinates
     distance_ft        DOUBLE,
     x_legacy           DOUBLE,
     y_legacy           DOUBLE,
     assist_player_id   BIGINT,            -- made shots only
     block_player_id    BIGINT,            -- missed shots only
-    second_chance      BOOLEAN NOT NULL,  -- the feed's own 2ndchance tag
-    fastbreak          BOOLEAN NOT NULL,
-    from_turnover      BOOLEAN NOT NULL,
-    in_paint           BOOLEAN NOT NULL,
+    second_chance      BOOLEAN,           -- the feed's own tags; NULL before 2020-21 (not in
+    fastbreak          BOOLEAN,           --   the older feed)
+    from_turnover      BOOLEAN,
+    in_paint           BOOLEAN,
     after_oreb         BOOLEAN NOT NULL,  -- an offensive rebound came earlier in this possession
     oreb_player_id     BIGINT,            -- who got the latest one (NULL: team rebound / none)
     seconds_since_oreb DOUBLE,            -- clock time from that rebound to this shot

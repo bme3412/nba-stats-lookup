@@ -99,7 +99,8 @@ def meta() -> dict:
         cov = con.execute("""SELECT season, season_type, count(*) AS games,
                                     max(game_date)::VARCHAR AS through
                              FROM games GROUP BY ALL ORDER BY season, season_type""").fetchall()
-        teams = con.execute("SELECT team, full_name, city, nickname FROM teams ORDER BY team").fetchall()
+        teams = con.execute("SELECT team, full_name, city, nickname FROM teams WHERE is_current "
+                            "ORDER BY team").fetchall()
     finally:
         con.close()
     return {
@@ -126,7 +127,8 @@ def search_entities(con, q: str, kind: str | None = None, limit: int | None = No
         if kind == "player":
             return []
         return [{"kind": "team", "id": t, "name": n, "detail": t}
-                for t, n in con.execute("SELECT team, full_name FROM teams ORDER BY full_name")
+                for t, n in con.execute("SELECT team, full_name FROM teams WHERE is_current "
+                                        "ORDER BY full_name")
                 .fetchall()][:limit]
     rows = con.execute("""
         WITH k AS (SELECT strip_accents(lower(?)) AS k),
@@ -137,7 +139,8 @@ def search_entities(con, q: str, kind: str | None = None, limit: int | None = No
                         OR strip_accents(lower(city)) LIKE k || '%' THEN 0 ELSE 1 END AS pre,
                  0 AS past
           FROM teams, k
-          WHERE strip_accents(lower(full_name)) LIKE '%' || k || '%' OR lower(team) = k),
+          WHERE is_current AND (strip_accents(lower(full_name)) LIKE '%' || k || '%'
+                                OR lower(team) = k)),
         p AS (
           SELECT 'player' AS kind, p.player_id::VARCHAR AS id, p.player_name AS name,
                  coalesce(b.team, '') || ' · ' || p.first_season || ' to ' || p.last_season

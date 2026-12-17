@@ -220,3 +220,16 @@ def test_shots_match_possessions_and_link_orebs():
     j = by_poss[15][-1]
     assert j["shot_type"] == "3pt" and j["player_id"] == 1630552
     assert j["oreb_player_id"] == 1642258 and j["seconds_since_oreb"] == 12.0
+
+
+def test_offensive_rebound_logged_after_the_turnover_counts_for_the_earlier_possession():
+    # Wiggins miss, shot-clock turnover logged, then the offensive rebound logged late
+    poss = seq(
+        act(10, "2pt", "AAA", result="Missed", clock="PT01M01.00S"),
+        act(11, "turnover", "AAA", st="shot clock", clock="PT00M59.00S", pid=None),
+        act(12, "rebound", "AAA", st="offensive", clock="PT00M58.30S", pid=12),
+        act(13, "2pt", "BBB", result="Made", clock="PT00M51.20S"),
+    )
+    aaa = [p for p in poss if p["offense_team"] == "AAA"]
+    assert aaa[-1]["end_reason"] == "turnover" and aaa[-1]["n_off_rebounds"] == 1
+    assert poss[-1]["offense_team"] == "BBB" and poss[-1]["start_reason"] == "turnover"

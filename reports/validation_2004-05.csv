@@ -1,0 +1,7 @@
+game_id,game_date,team,pbp_source,pts,pbp_pts,raw_pts,fgm,pbp_fgm,raw_fgm,fg3m,pbp_fg3m,raw_fg3m,oreb,pbp_oreb,raw_oreb,oreb_label_conflicts,d_pts,d_fgm,d_fg3m,d_oreb,ok,cause
+0020400468,2005-01-07,MIL,nbastatsv3,107,107.0,107,39,39.0,39,2,2.0,2,8,8.0,8,0,0.0,0.0,0.0,0.0,True,
+0020400468,2005-01-07,TOR,nbastatsv3,105,105.0,105,32,32.0,32,9,9.0,9,17,16.0,17,1,0.0,0.0,0.0,-1.0,False,feed_label
+0020400677,2005-02-03,CLE,nbastatsv3,88,88.0,88,35,35.0,35,4,4.0,4,11,10.0,11,1,0.0,0.0,0.0,-1.0,False,feed_label
+0020400677,2005-02-03,MIA,nbastatsv3,100,100.0,100,37,37.0,37,6,6.0,6,12,12.0,12,0,0.0,0.0,0.0,0.0,True,
+0020401181,2005-04-15,LAC,nbastatsv3,91,91.0,91,42,42.0,42,1,1.0,1,12,12.0,12,0,0.0,0.0,0.0,0.0,True,
+0020401181,2005-04-15,PHX,nbastatsv3,98,98.0,98,34,34.0,34,9,9.0,9,20,19.0,20,1,0.0,0.0,0.0,-1.0,False,feed_label

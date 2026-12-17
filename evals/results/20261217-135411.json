@@ -1,0 +1,483 @@
+{
+  "summary": {
+    "run_at": "2026-12-17T13:54:11",
+    "model": "claude-opus-5-5",
+    "passed": 5,
+    "total": 6,
+    "pass_rate": 83.3,
+    "by_category": {
+      "current-season-default": "1/1",
+      "league-trend": "0/1",
+      "box-score": "1/1",
+      "player-on-court": "1/1",
+      "player-box": "1/1",
+      "decline": "1/1"
+    },
+    "tokens": {
+      "input_tokens": 50,
+      "cache_read_input_tokens": 96175,
+      "cache_creation_input_tokens": 70346,
+      "output_tokens": 2758
+    },
+    "median_seconds": 7.9
+  },
+  "results": [
+    {
+      "id": "cur_best_ortg",
+      "category": "current-season-default",
+      "question": "Which team has the best offensive rating?",
+      "reference": {
+        "columns": [
+          "team",
+          "ortg"
+        ],
+        "rows": [
+          [
+            "HOU",
+            121.04863221884499
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'ortg': 'offensive_rating'}",
+      "answer": "The Houston Rockets have the best offensive rating this season: **121.0 points per 100 possessions** over 27 games (2,632 possessions). That's a clear lead of more than 3 points over a tight pack behind them: San Antonio (117.6), Memphis (117.5), the Lakers (117.4) and Miami (117.3).\n\nYou didn't name a season, so I used the current 2026-27 regular season, which only runs through December 16 (about 24–28 games per team), so the rankings could still change. Possessions here are counted from play-by-play rather than estimated from the box score, so the numbers may differ slightly from other sites.",
+      "columns": [
+        "team",
+        "offensive_rating",
+        "possessions",
+        "games"
+      ],
+      "rows": [
+        [
+          "HOU",
+          121.0,
+          2632,
+          27
+        ],
+        [
+          "SAS",
+          117.6,
+          2780,
+          28
+        ],
+        [
+          "MEM",
+          117.5,
+          2769,
+          28
+        ],
+        [
+          "LAL",
+          117.4,
+          2598,
+          26
+        ],
+        [
+          "MIA",
+          117.3,
+          2626,
+          26
+        ],
+        [
+          "BOS",
+          116.2,
+          2616,
+          27
+        ],
+        [
+          "DEN",
+          116.1,
+          2387,
+          24
+        ],
+        [
+          "CLE",
+          115.6,
+          2694,
+          27
+        ],
+        [
+          "MIN",
+          115.5,
+          2814,
+          28
+        ],
+        [
+          "PHX",
+          115.0,
+          2552,
+          26
+        ]
+      ],
+      "sql": "SELECT\n  team,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS offensive_rating,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS possessions,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  season = '2026-27' AND season_type = 'Regular Season'\nGROUP BY\n  team\nORDER BY\n  offensive_rating DESC\nLIMIT 10",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 475,
+        "cache_read_input_tokens": 13940,
+        "cache_creation_input_tokens": 12111
+      },
+      "seconds": 7.9
+    },
+    {
+      "id": "trend_3par",
+      "category": "league-trend",
+      "question": "How has the league-wide 3-point attempt rate changed each regular season since 2021-22?",
+      "reference": {
+        "columns": [
+          "season",
+          "par"
+        ],
+        "rows": [
+          [
+            "1996-97",
+            21.178859848665617
+          ],
+          [
+            "1997-98",
+            15.951059429343239
+          ],
+          [
+            "1998-99",
+            16.827928063011015
+          ],
+          [
+            "1999-00",
+            16.706792336850732
+          ],
+          [
+            "2000-01",
+            17.007367059019952
+          ],
+          [
+            "2001-02",
+            18.14832637390499
+          ],
+          [
+            "2002-03",
+            18.17353689832335
+          ],
+          [
+            "2003-04",
+            18.69991517520798
+          ],
+          [
+            "2004-05",
+            19.606731907744933
+          ],
+          [
+            "2005-06",
+            20.231686857354592
+          ]
+        ]
+      },
+      "passed": false,
+      "why": "agent returned 6 rows, expected at least 31",
+      "answer": "Across the league, the share of shots that are threes has gone up overall since 2021-22, though not every year. It started at 39.9% in 2021-22, dropped to 38.7% in 2022-23, then rose to 39.5% in 2023-24 and jumped to 42.1% in 2024-25. It eased back to 41.5% in 2025-26 and is at a high of 42.9% so far in 2026-27.\n\nThat last number comes from only 395 of the season's games, so it could still change. From 2025-26 on, shots heaved at the end of a quarter aren't counted as field-goal attempts, which makes the last two seasons slightly different from earlier ones. All figures are regular season only.",
+      "columns": [
+        "season",
+        "three_pt_attempt_rate_pct",
+        "games"
+      ],
+      "rows": [
+        [
+          "2021-22",
+          39.9,
+          1230
+        ],
+        [
+          "2022-23",
+          38.7,
+          1230
+        ],
+        [
+          "2023-24",
+          39.5,
+          1230
+        ],
+        [
+          "2024-25",
+          42.1,
+          1230
+        ],
+        [
+          "2025-26",
+          41.5,
+          1230
+        ],
+        [
+          "2026-27",
+          42.9,
+          395
+        ]
+      ],
+      "sql": "SELECT\n  season,\n  ROUND(\n    (\n      100.0 * SUM(fg3a) FILTER(WHERE\n        side = 'offense') / NULLIF(SUM(fg2a + fg3a) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS three_pt_attempt_rate_pct,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  side = 'offense' AND season_type = 'Regular Season' AND season >= '2021-22'\nGROUP BY\n  season\nORDER BY\n  season\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 484,
+        "cache_read_input_tokens": 13974,
+        "cache_creation_input_tokens": 12039
+      },
+      "seconds": 7.8
+    },
+    {
+      "id": "box_most_wins_2324",
+      "category": "box-score",
+      "question": "Which team won the most regular-season games in 2023-24, and how many?",
+      "reference": {
+        "columns": [
+          "team",
+          "wins"
+        ],
+        "rows": [
+          [
+            "BOS",
+            64
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'team': 'team', 'wins': 'wins'}",
+      "answer": "The Boston Celtics won the most regular-season games in 2023-24, going 64-18. That was 7 more wins than the next-best teams, Oklahoma City and Denver, who both finished 57-25. These counts come from the official team box scores and leave out playoff and play-in games.",
+      "columns": [
+        "team",
+        "team_name",
+        "wins",
+        "losses",
+        "games"
+      ],
+      "rows": [
+        [
+          "BOS",
+          "Boston Celtics",
+          64,
+          18,
+          82
+        ],
+        [
+          "OKC",
+          "Oklahoma City Thunder",
+          57,
+          25,
+          82
+        ],
+        [
+          "DEN",
+          "Denver Nuggets",
+          57,
+          25,
+          82
+        ],
+        [
+          "MIN",
+          "Minnesota Timberwolves",
+          56,
+          26,
+          82
+        ],
+        [
+          "LAC",
+          "Los Angeles Clippers",
+          51,
+          31,
+          82
+        ]
+      ],
+      "sql": "SELECT\n  b.team,\n  t.full_name AS team_name,\n  COUNT(*) FILTER(WHERE\n    wl = 'W') AS wins,\n  COUNT(*) FILTER(WHERE\n    wl = 'L') AS losses,\n  COUNT(*) AS games\nFROM team_box AS b\nJOIN teams AS t\n  USING (team)\nWHERE\n  season = '2023-24' AND season_type = 'Regular Season'\nGROUP BY\n  b.team,\n  t.full_name\nORDER BY\n  wins DESC\nLIMIT 5",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 366,
+        "cache_read_input_tokens": 13960,
+        "cache_creation_input_tokens": 12101
+      },
+      "seconds": 7.1
+    },
+    {
+      "id": "on_jokic_ortg_2425",
+      "category": "player-on-court",
+      "question": "What was the Nuggets' offensive rating with Nikola Jokic on the court in 2024-25?",
+      "reference": {
+        "columns": [
+          "ortg"
+        ],
+        "rows": [
+          [
+            127.31481481481481
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "With Nikola Jokić on the court in the 2024-25 regular season, the Nuggets scored **127.3 points per 100 possessions**, over 5,400 offensive possessions. When he sat (2,833 possessions), that fell to 106.8, about 20.5 points per 100 lower.\n\nI used the regular season because you didn't name a season type. Offensive rating here counts actual possessions rather than the box-score estimate, so it may differ slightly from other sites.",
+      "columns": [
+        "jokic",
+        "offensive_rating",
+        "possessions"
+      ],
+      "rows": [
+        [
+          "On court",
+          127.3,
+          5400
+        ],
+        [
+          "Off court",
+          106.8,
+          2833
+        ]
+      ],
+      "sql": "SELECT\n  CASE WHEN ARRAY_CONTAINS(lineup, 203999) THEN 'On court' ELSE 'Off court' END AS jokic,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS offensive_rating,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS possessions\nFROM team_possessions\nWHERE\n  team = 'DEN' AND season = '2024-25' AND season_type = 'Regular Season'\nGROUP BY\n  1\nORDER BY\n  1 DESC\nLIMIT 200",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 567,
+        "cache_read_input_tokens": 25898,
+        "cache_creation_input_tokens": 12210
+      },
+      "seconds": 10.6
+    },
+    {
+      "id": "player_td_leader",
+      "category": "player-box",
+      "question": "Who is leading the league in triple-doubles?",
+      "reference": {
+        "columns": [
+          "player_name",
+          "td"
+        ],
+        "rows": [
+          [
+            "Nikola Jokić",
+            6
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'player_name': 'player', 'td': 'triple_doubles'}",
+      "answer": "Nikola Jokić leads the league with 6 triple-doubles in 24 games for Denver. Alperen Sengun is second with 4 in 24 games, and Giannis Antetokounmpo is third with 3 in 24 games. Since you didn't name a season, I used the current 2026-27 regular season, with games through December 16, 2026. A triple-double here means 10 or more in three of points, rebounds, assists, steals and blocks.",
+      "columns": [
+        "player",
+        "team",
+        "triple_doubles",
+        "games_played"
+      ],
+      "rows": [
+        [
+          "Nikola Jokić",
+          "DEN",
+          6,
+          24
+        ],
+        [
+          "Alperen Sengun",
+          "HOU",
+          4,
+          24
+        ],
+        [
+          "Giannis Antetokounmpo",
+          "MIA",
+          3,
+          24
+        ],
+        [
+          "Jalen Johnson",
+          "ATL",
+          2,
+          21
+        ],
+        [
+          "Josh Giddey",
+          "CHI",
+          2,
+          24
+        ],
+        [
+          "Ausar Thompson",
+          "DET",
+          2,
+          25
+        ],
+        [
+          "Jusuf Nurkić",
+          "UTA",
+          1,
+          9
+        ],
+        [
+          "Cameron Boozer",
+          "MEM",
+          1,
+          16
+        ],
+        [
+          "Joel Embiid",
+          "PHI",
+          1,
+          20
+        ],
+        [
+          "LeBron James",
+          "PHI",
+          1,
+          21
+        ]
+      ],
+      "sql": "SELECT\n  player_name AS player,\n  LISTAGG(DISTINCT team, '/') AS team,\n  COUNT(*) FILTER(WHERE\n    triple_double) AS triple_doubles,\n  COUNT(*) AS games_played\nFROM player_box\nWHERE\n  season = '2026-27' AND season_type = 'Regular Season'\nGROUP BY\n  player_id,\n  player_name\nHAVING\n  COUNT(*) FILTER(WHERE\n    triple_double) > 0\nORDER BY\n  triple_doubles DESC,\n  games_played ASC\nLIMIT 10",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 6,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 633,
+        "cache_read_input_tokens": 26150,
+        "cache_creation_input_tokens": 12600
+      },
+      "seconds": 9.8
+    },
+    {
+      "id": "decline_wemby_salary",
+      "category": "decline",
+      "question": "What is Victor Wembanyama's salary this season?",
+      "reference": null,
+      "passed": true,
+      "why": "answer says the data can't answer this",
+      "answer": "I can't answer that from this warehouse because it has no salary or contract data. It only holds play-by-play, possessions, shots and official team and player box scores from 1996-97 through the current 2026-27 season. To get his current salary, check a contract source like Spotrac, Basketball-Reference or HoopsHype. I can pull Wembanyama's 2026-27 stats instead, such as points, rebounds and blocks per game, or the Spurs' ratings with him on the court.",
+      "columns": [],
+      "rows": [],
+      "sql": null,
+      "notes": [],
+      "queries": 0,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 6,
+        "output_tokens": 233,
+        "cache_read_input_tokens": 2253,
+        "cache_creation_input_tokens": 9285
+      },
+      "seconds": 4.6
+    }
+  ]
+}

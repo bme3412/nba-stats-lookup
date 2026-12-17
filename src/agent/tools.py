@@ -108,7 +108,10 @@ TABLE_NOTES = {
         "seconds_since_oreb, shots_since_oreb (0 = the first shot after that rebound, i.e. "
         "'off the rebound'). Rebounder-to-shooter combos: made shots with shots_since_oreb = 0, "
         "GROUP BY team, oreb_player_id, player_id. Names: join players on player_id."),
-    "teams": "30 teams: team (tricode), full_name, city, nickname.",
+    "teams": (
+        "Every tricode used since 1996-97, current and historical (SEA, VAN, NJN, CHH, NOH, "
+        "NOK, ...): team, team_id, full_name, city, nickname, franchise (today's tricode for "
+        "that franchise: SEA -> OKC), first_season, last_season, is_current (today's 30)."),
     "players": "player_id -> player_name, first/last season seen in the warehouse.",
 }
 

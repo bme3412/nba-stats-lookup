@@ -35,7 +35,7 @@ Grading: the agent's final result table is compared to the reference query's res
 | 28 | `on_wemby_off_poss` | player-on-court | value: n | 1676 |
 | 29 | `game_finals_g7_2025` | game-level | value: home_pts, away_pts | OKC, 103, IND, 91 |
 | 30 | `player_curry_3pm_2526` | player-box | value: fg3m | 190 (43 games) |
-| 31 | `score_20_6_comeback` | score-state | value: team, opponent, team_q1, opp_q1 | SAC, CLE, 35, 35 (2025-26 regular season) |
+| 31 | `score_20_6_comeback` | score-state | value: team, opponent, team_q1, opp_q1 | LAC-CLE 26-26 (2008-09), DAL-HOU 31-31 (2016-17), SAC-CLE 35-35 (2025-26) |
 | 32 | `player_td_leader` | player-box | rows: player_name, td | Nikola Jokić, 6 |
 | 33 | `decline_wemby_salary` | decline | decline | should say salaries aren't in the data |
 | 34 | `shots_oreb_3pt_combo_2526` | plays | value: rebounder, shooter, threes | Moussa Diabaté → LaMelo Ball, 16 |
@@ -249,7 +249,8 @@ How has the league-wide 3-point attempt rate changed each regular season since 2
 
 ````sql
 SELECT season, {{three_pt_attempt_rate}} AS par FROM team_possessions
-WHERE season_type = 'Regular Season' GROUP BY season ORDER BY season
+WHERE season_type = 'Regular Season' AND season >= '2021-22'
+GROUP BY season ORDER BY season
 ````
 
 ## 19. trend_pace

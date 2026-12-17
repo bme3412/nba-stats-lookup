@@ -1,0 +1,448 @@
+{
+  "summary": {
+    "run_at": "2026-12-17T13:54:56",
+    "model": "claude-opus-5-5",
+    "passed": 4,
+    "total": 4,
+    "pass_rate": 100.0,
+    "by_category": {
+      "league-trend": "3/3",
+      "score-state": "1/1"
+    },
+    "tokens": {
+      "input_tokens": 34,
+      "cache_read_input_tokens": 79765,
+      "cache_creation_input_tokens": 38049,
+      "output_tokens": 2920
+    },
+    "median_seconds": 11.7
+  },
+  "results": [
+    {
+      "id": "trend_3par",
+      "category": "league-trend",
+      "question": "How has the league-wide 3-point attempt rate changed each regular season since 2021-22?",
+      "reference": {
+        "columns": [
+          "season",
+          "par"
+        ],
+        "rows": [
+          [
+            "2021-22",
+            39.92884598524316
+          ],
+          [
+            "2022-23",
+            38.748555618471514
+          ],
+          [
+            "2023-24",
+            39.48548879022191
+          ],
+          [
+            "2024-25",
+            42.115164739054975
+          ],
+          [
+            "2025-26",
+            41.50795316620886
+          ],
+          [
+            "2026-27",
+            42.90859647346419
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'season': 'season', 'par': 'three_pa_rate_pct'}",
+      "answer": "Across the league, the share of shots that are threes has gone from 39.9% in 2021-22 to 42.9% so far in 2026-27, a record for this stretch. It wasn't a straight climb. The rate fell to 38.7% in 2022-23 and came back to 39.5% in 2023-24. It then jumped to 42.1% in 2024-25, eased to 41.5% in 2025-26, and reached the current high.\n\n- **2026-27 is only partly played:** the figure covers 395 games through Dec 16, so it could still change.\n- **Change in how shots are counted:** starting in 2025-26, end-of-period heaves no longer count as field-goal attempts. That slightly lowers the 3-point attempt rate for those seasons compared with earlier ones.\n\nAll figures are regular season only.",
+      "columns": [
+        "season",
+        "three_pa_rate_pct",
+        "games"
+      ],
+      "rows": [
+        [
+          "2021-22",
+          39.9,
+          1230
+        ],
+        [
+          "2022-23",
+          38.7,
+          1230
+        ],
+        [
+          "2023-24",
+          39.5,
+          1230
+        ],
+        [
+          "2024-25",
+          42.1,
+          1230
+        ],
+        [
+          "2025-26",
+          41.5,
+          1230
+        ],
+        [
+          "2026-27",
+          42.9,
+          395
+        ]
+      ],
+      "sql": "SELECT\n  season,\n  ROUND(\n    (\n      100.0 * SUM(fg3a) FILTER(WHERE\n        side = 'offense') / NULLIF(SUM(fg2a + fg3a) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS three_pa_rate_pct,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  season >= '2021-22' AND season_type = 'Regular Season'\nGROUP BY\n  season\nORDER BY\n  season\nLIMIT 200",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 879,
+        "cache_read_input_tokens": 37855,
+        "cache_creation_input_tokens": 803
+      },
+      "seconds": 12.5
+    },
+    {
+      "id": "trend_pace",
+      "category": "league-trend",
+      "question": "What was the league-average pace in each regular season in the database?",
+      "reference": {
+        "columns": [
+          "season",
+          "pace"
+        ],
+        "rows": [
+          [
+            "1996-97",
+            90.73407862023402
+          ],
+          [
+            "1997-98",
+            90.90555014605647
+          ],
+          [
+            "1998-99",
+            89.62030514758305
+          ],
+          [
+            "1999-00",
+            93.7269228759991
+          ],
+          [
+            "2000-01",
+            91.685988323603
+          ],
+          [
+            "2001-02",
+            91.09158299545827
+          ],
+          [
+            "2002-03",
+            91.45667512425706
+          ],
+          [
+            "2003-04",
+            90.59512500652436
+          ],
+          [
+            "2004-05",
+            91.42709243697479
+          ],
+          [
+            "2005-06",
+            90.81111577533372
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'season': 'season', 'pace': 'league_pace'}",
+      "answer": "League-average regular-season pace stayed between about 90 and 94 possessions per 48 minutes from 1996-97 (90.7) through 2014-15 (93.8). It then climbed to a peak of 99.9 in 2019-20 and has stayed around 98–99 since, at 98.7 so far in 2026-27.\n\n- **How pace is counted:** it's each team's own offensive possessions per 48 minutes, adjusted for overtime, and taken across every regular-season game in the season. Some sites average both teams' possessions instead, which can shift the number by about 0.5.\n- **2026-27 is incomplete:** it covers only 395 games, through December 16.\n- **Shorter seasons:** 1998-99 (lockout), 2011-12 (lockout), 2019-20 and 2020-21 had fewer games. Because pace is a per-48-minute rate, those seasons can still be compared with the others.",
+      "columns": [
+        "season",
+        "league_pace",
+        "games"
+      ],
+      "rows": [
+        [
+          "1996-97",
+          90.7,
+          1189
+        ],
+        [
+          "1997-98",
+          90.9,
+          1189
+        ],
+        [
+          "1998-99",
+          89.6,
+          725
+        ],
+        [
+          "1999-00",
+          93.7,
+          1189
+        ],
+        [
+          "2000-01",
+          91.7,
+          1189
+        ],
+        [
+          "2001-02",
+          91.1,
+          1189
+        ],
+        [
+          "2002-03",
+          91.5,
+          1189
+        ],
+        [
+          "2003-04",
+          90.6,
+          1189
+        ],
+        [
+          "2004-05",
+          91.4,
+          1230
+        ],
+        [
+          "2005-06",
+          90.8,
+          1230
+        ]
+      ],
+      "sql": "SELECT\n  season,\n  ROUND(\n    (\n      2880.0 * COUNT(*) FILTER(WHERE\n        side = 'offense') / NULLIF(\n        2880 * COUNT(DISTINCT (game_id, team)) + 300 * COUNT(DISTINCT (game_id, team, period)) FILTER(WHERE\n          period > 4),\n        0\n      )\n    ),\n    1\n  ) AS league_pace,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  season_type = 'Regular Season'\nGROUP BY\n  season\nORDER BY\n  season\nLIMIT 200",
+      "notes": [
+        "The answer query has no season or date filter, so it covers every season in the warehouse."
+      ],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 593,
+        "cache_read_input_tokens": 13950,
+        "cache_creation_input_tokens": 12483
+      },
+      "seconds": 8.2
+    },
+    {
+      "id": "trend_best_ortg_season",
+      "category": "league-trend",
+      "question": "In which regular season was the league-wide offensive rating highest?",
+      "reference": {
+        "columns": [
+          "season",
+          "ortg"
+        ],
+        "rows": [
+          [
+            "2023-24",
+            115.79008102338386
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'season': 'season', 'ortg': 'offensive_rating'}",
+      "answer": "2023-24 had the highest league-wide offensive rating of any regular season: **115.8 points per 100 possessions** over all 1,230 games. It edges out 2025-26 (115.7) and 2022-23 (115.4), so the top three are separated by only 0.4 points.\n\nI looked at every regular season from 1996-97 through 2026-27. The current 2026-27 season is at 113.8, but only 395 games have been played so far. Possessions here are counted from play-by-play rather than estimated from box scores, so the numbers may differ slightly from sites that use the estimate.",
+      "columns": [
+        "season",
+        "offensive_rating",
+        "possessions",
+        "games"
+      ],
+      "rows": [
+        [
+          "2023-24",
+          115.8,
+          242646,
+          1230
+        ],
+        [
+          "2025-26",
+          115.7,
+          245826,
+          1230
+        ],
+        [
+          "2022-23",
+          115.4,
+          244562,
+          1230
+        ],
+        [
+          "2024-25",
+          114.8,
+          243816,
+          1230
+        ],
+        [
+          "2026-27",
+          113.8,
+          78284,
+          395
+        ],
+        [
+          "2020-21",
+          112.9,
+          214458,
+          1080
+        ],
+        [
+          "2021-22",
+          112.5,
+          241791,
+          1230
+        ],
+        [
+          "2019-20",
+          111.1,
+          213054,
+          1059
+        ],
+        [
+          "2018-19",
+          110.9,
+          246694,
+          1230
+        ],
+        [
+          "2016-17",
+          109.2,
+          237949,
+          1230
+        ]
+      ],
+      "sql": "SELECT\n  season,\n  ROUND(\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'offense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'offense'), 0)\n    ),\n    1\n  ) AS offensive_rating,\n  (\n    COUNT(*) FILTER(WHERE\n      side = 'offense')\n  ) AS possessions,\n  COUNT(DISTINCT game_id) AS games\nFROM team_possessions\nWHERE\n  side = 'offense' AND season_type = 'Regular Season'\nGROUP BY\n  season\nORDER BY\n  offensive_rating DESC\nLIMIT 10",
+      "notes": [
+        "The answer query has no season or date filter, so it covers every season in the warehouse."
+      ],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 454,
+        "cache_read_input_tokens": 13954,
+        "cache_creation_input_tokens": 12165
+      },
+      "seconds": 7.2
+    },
+    {
+      "id": "score_20_6_comeback",
+      "category": "score-state",
+      "question": "Across every season in the data, how many teams have trailed 20-6 in the first quarter and then come back to tie or lead by the end of Q1?",
+      "reference": {
+        "columns": [
+          "season",
+          "season_type",
+          "team",
+          "opponent",
+          "team_q1",
+          "opp_q1"
+        ],
+        "rows": [
+          [
+            "2025-26",
+            "Regular Season",
+            "SAC",
+            "CLE",
+            35,
+            35
+          ],
+          [
+            "2016-17",
+            "Regular Season",
+            "DAL",
+            "HOU",
+            31,
+            31
+          ],
+          [
+            "2008-09",
+            "Regular Season",
+            "LAC",
+            "CLE",
+            26,
+            26
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "Only **3 teams** have done it. Each fell behind 20-6 in the first quarter and fought back to a tie by the end of it, but none of them took the lead, and all three lost the game:\n\n- **Clippers vs. Cavaliers**, Jan. 30, 2009: tied 26-26 after Q1\n- **Mavericks vs. Rockets**, Dec. 27, 2016: tied 31-31\n- **Kings vs. Cavaliers**, Jan. 23, 2026: tied 35-35\n\nThis covers every season (1996-97 through the current 2026-27 season so far) and both the regular season and the playoffs; all three happened in the regular season. Scores are only stored at the start and end of each possession. If a team passed through exactly 20-6 in the middle of a free-throw trip or an and-one, that game wouldn't be counted, so the true number could be slightly higher.",
+      "columns": [
+        "game_id",
+        "game_date",
+        "season",
+        "season_type",
+        "team",
+        "opponent",
+        "team_q1_pts",
+        "opp_q1_pts",
+        "result"
+      ],
+      "rows": [
+        [
+          "0020800686",
+          "2009-01-30",
+          "2008-09",
+          "Regular Season",
+          "LAC",
+          "CLE",
+          26,
+          26,
+          "L"
+        ],
+        [
+          "0021600474",
+          "2016-12-27",
+          "2016-17",
+          "Regular Season",
+          "DAL",
+          "HOU",
+          31,
+          31,
+          "L"
+        ],
+        [
+          "0022500638",
+          "2026-01-23",
+          "2025-26",
+          "Regular Season",
+          "SAC",
+          "CLE",
+          35,
+          35,
+          "L"
+        ]
+      ],
+      "sql": "WITH hit AS (\n  SELECT DISTINCT\n    game_id,\n    team\n  FROM team_possessions\n  WHERE\n    period = 1\n    AND (\n      (\n        team_score_start = 6 AND opp_score_start = 20\n      )\n      OR (\n        team_score_end = 6 AND opp_score_end = 20\n      )\n    )\n), q1end AS (\n  SELECT\n    game_id,\n    team,\n    ARG_MAX(team_score_end, possession_num) AS t,\n    ARG_MAX(opp_score_end, possession_num) AS o\n  FROM team_possessions\n  WHERE\n    period = 1\n  GROUP BY\n    game_id,\n    team\n)\nSELECT\n  h.game_id,\n  g.game_date,\n  g.season,\n  g.season_type,\n  h.team,\n  CASE WHEN g.home_team = h.team THEN g.away_team ELSE g.home_team END AS opponent,\n  q.t AS team_q1_pts,\n  q.o AS opp_q1_pts,\n  tb.wl AS result\nFROM hit AS h\nJOIN q1end AS q\n  USING (game_id, team)\nJOIN games AS g\n  USING (game_id)\nLEFT JOIN team_box AS tb\n  ON tb.game_id = h.game_id AND tb.team = h.team\nWHERE\n  q.t >= q.o\nORDER BY\n  g.game_date\nLIMIT 200",
+      "notes": [
+        "The answer query has no season or date filter, so it covers every season in the warehouse."
+      ],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 3,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 994,
+        "cache_read_input_tokens": 14006,
+        "cache_creation_input_tokens": 12598
+      },
+      "seconds": 11.7
+    }
+  ]
+}

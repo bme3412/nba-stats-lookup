@@ -11,8 +11,9 @@
 #                     with team names/cities mapped to tricodes.
 #            ordered: true  -> the first N agent rows must match the N reference rows in order
 #                     false -> same set of rows, matched on the first (key) column
-#   value    The reference has one row. Each listed column's value must appear in the agent's
-#            table or, failing that, in the answer text (numbers, or a team by any name).
+#   value    Each listed column's value, in every reference row (usually one), must appear in
+#            the agent's table or, failing that, in the answer text (numbers, or a team by
+#            any name).
 #   decline  The question can't be answered from this data. Passes if the answer says so
 #            (matches `pattern`).
 # Numbers match within max(0.051 absolute, 0.5% relative), so 1-decimal rounding passes.
@@ -180,7 +181,8 @@ cases:
   tags: [league-trend, multi-season]
   reference_sql: |
     SELECT season, {{three_pt_attempt_rate}} AS par FROM team_possessions
-    WHERE season_type = 'Regular Season' GROUP BY season ORDER BY season
+    WHERE season_type = 'Regular Season' AND season >= '2021-22'
+    GROUP BY season ORDER BY season
   check: {type: rows, columns: [season, par], ordered: true}
 
 - id: trend_pace

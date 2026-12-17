@@ -33,6 +33,15 @@ Offensive rebounds:
   * Team/dead-ball rebounds after a missed free throw that is not live (not the last of a
     trip, or a keep-the-ball type) are placeholders and are ignored. A *player* rebound
     after such a miss is treated as live (the feed shows this for some away-from-play trips).
+  * A rebound logged after a made basket is normally a feed oddity and ignored. Exception: a
+    player rebound the feed labels offensive, by the team that just scored, is a putback's
+    rebound logged late (common before 2020-21) and counts for the scoring possession.
+  * An offensive rebound (feed label) for a team that lost the ball at most 3 seconds
+    earlier by a turnover or the opponent's rebound was logged after the play that followed
+    it: it counts for that team's just-finished possession; boundaries are unchanged.
+  * Held ball on a missed shot won by the defense: when a jump ball hands the ball to the
+    other team and the feed then labels that team's rebound defensive (same clock), it is
+    the defensive rebound that ends the shooting team's possession, not an offensive one.
   * `heave` actions (end-of-period heaves, logged separately from 2025-26 and not counted
     as FGA) are not shots, but show which team has the ball.
 
@@ -119,6 +128,7 @@ def _pid(v) -> int | None:
 def shot_row(a: dict, team: str, at: str, made: bool, clock: float, p: "Poss") -> dict:
     """One field-goal attempt, linked to the possession's latest offensive rebound."""
     quals = str(a.get("qualifiers") or "")
+    tagged = a.get("_source") != "v3"  # the v3 feed has no 2ndchance/fastbreak/... tags
     lo = p.last_oreb
     dist = a.get("shotDistance")
     return {
@@ -133,16 +143,19 @@ def shot_row(a: dict, team: str, at: str, made: bool, clock: float, p: "Poss") -
         "made": made,
         "points": (2 if at == "2pt" else 3) * made,
         "area": a.get("area") or None,
-        "corner3": at == "3pt" and is_corner3(a),
+        # unknown (NULL) for an old-feed three with neither a shotdetail zone nor coordinates
+        "corner3": (None if at == "3pt" and not a.get("area") and not a.get("xLegacy")
+                    and not a.get("yLegacy") and a.get("_source") == "v3"
+                    else at == "3pt" and is_corner3(a)),
         "distance_ft": float(dist) if dist is not None and dist == dist else None,
         "x_legacy": a.get("xLegacy") if a.get("xLegacy") == a.get("xLegacy") else None,
         "y_legacy": a.get("yLegacy") if a.get("yLegacy") == a.get("yLegacy") else None,
         "assist_player_id": _pid(a.get("assistPersonId")) if made else None,
         "block_player_id": None if made else _pid(a.get("blockPersonId")),
-        "second_chance": "2ndchance" in quals,
-        "fastbreak": "fastbreak" in quals,
-        "from_turnover": "fromturnover" in quals,
-        "in_paint": "pointsinthepaint" in quals,
+        "second_chance": ("2ndchance" in quals) if tagged else None,
+        "fastbreak": ("fastbreak" in quals) if tagged else None,
+        "from_turnover": ("fromturnover" in quals) if tagged else None,
+        "in_paint": ("pointsinthepaint" in quals) if tagged else None,
         "after_oreb": lo is not None,
         "oreb_player_id": lo[0] if lo else None,
         "seconds_since_oreb": round(lo[1] - clock, 2) if lo else None,
@@ -199,6 +212,10 @@ class GameResult:
     oreb_label_conflicts: dict = field(default_factory=dict)
     lineup_problems: list[str] = field(default_factory=list)
     shots: list[dict] = field(default_factory=list)
+    # Player rebounds the feed labels 'defensive' that the possession logic counts as
+    # offensive (the rebounder's team had the ball): actionNumbers, for diagnosis.
+    dreb_label_conflicts: list[int] = field(default_factory=list)
+    oreb_actions: list[int] = field(default_factory=list)  # player OREBs counted (diagnosis)
 
 
 # ---------------------------------------------------------------- lineups
@@ -333,6 +350,8 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
         next_reason = "period_start"
         last_clock = period_length(period)
         dead_ft_miss = False  # last event was a missed FT that is not live
+        # (clock, possession closed, possession opened) when a jump ball just changed hands
+        jump_switch: tuple[float, Poss, Poss] | None = None
 
         def open_poss(team: str, reason: str, clock: float) -> Poss:
             p = Poss(offense=team, defense=other[team], period=period,
@@ -386,6 +405,8 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
             if at == "substitution":
                 pid = int(a.get("personId") or 0)
                 tm = pt.get(pid, team)
+                if tm not in on:  # a substitution we cannot place on a team: skip it
+                    continue
                 if st == "out":
                     on[tm].discard(pid)
                 elif st == "in":
@@ -464,15 +485,48 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
                     # rebound means the ball was in fact live (e.g. some away-from-play trips).
                     if "deadball" in quals or not a.get("personId"):
                         continue
-                if pending:  # rebound after a made basket is a feed oddity; treat as dead
+                if pending:
+                    # A rebound after a made basket. If the feed labels it offensive and it
+                    # is the scoring team's, it is a putback's rebound logged late (common
+                    # in the older feed): it belongs to the possession that just scored.
+                    if (st == "offensive" and a.get("personId") and cur is not None
+                            and team == cur.offense):
+                        res.oreb_actions.append(int(a["actionNumber"]))
+                        cur.had_off_rebound = True
+                        cur.n_off_rebounds += 1
+                    continue  # otherwise a feed oddity: treat as dead
+                if (jump_switch is not None and cur is jump_switch[2] and clock == jump_switch[0]
+                        and team == cur.offense and st == "defensive" and a.get("personId")):
+                    # Held ball on a missed shot, won by the defense: the official scorer
+                    # credits a defensive rebound, which ends the shooting team's possession.
+                    jump_switch[1].end_reason = "def_rebound"
+                    cur.start_reason = "def_rebound"
+                    jump_switch = None
                     continue
+                if (st == "offensive" and a.get("personId")
+                        and (cur is None or team != cur.offense)):
+                    # An offensive rebound for a team that has just lost the ball: logged
+                    # after the play that followed it (a turnover, the opponent's rebound).
+                    # Credit it to that team's just-finished possession, where it happened.
+                    late = next((q for q in reversed(out) if q is not cur), None)
+                    if (late is not None and late.offense == team and late.period == period
+                            and late.end_reason in ("turnover", "def_rebound")
+                            and 0 <= late.end_clock - clock <= 3.0):
+                        res.oreb_actions.append(int(a["actionNumber"]))
+                        late.had_off_rebound = True
+                        late.n_off_rebounds += 1
+                        continue
                 if cur is None:
                     cur = open_poss(team, next_reason, last_clock)
                     snap_lineup(cur)
                     continue
                 if team != cur.offense and st == "offensive" and a.get("personId"):
                     res.oreb_label_conflicts[team] = res.oreb_label_conflicts.get(team, 0) + 1
+                if team == cur.offense and st == "defensive" and a.get("personId"):
+                    res.dreb_label_conflicts.append(int(a["actionNumber"]))
                 if team == cur.offense:
+                    if a.get("personId"):
+                        res.oreb_actions.append(int(a["actionNumber"]))
                     cur.had_off_rebound = True
                     cur.n_off_rebounds += 1
                     if not a.get("personId"):
@@ -503,9 +557,11 @@ def parse_game(actions: list[dict], game_id: str) -> GameResult:
                     reason = "period_start" if next_reason == "period_start" else "other"
                     cur = open_poss(team, reason, last_clock)
                 elif cur.offense != team:
+                    prev = cur
                     close(cur, clock, "jumpball")
                     next_reason, last_clock = "other", clock
                     cur = open_poss(team, "other", clock)
+                    jump_switch = (clock, prev, cur)
                 continue
 
             if at == "period" and st == "end":
