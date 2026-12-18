@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import { Barlow_Condensed, IBM_Plex_Mono, Newsreader } from "next/font/google";
 import "./globals.css";
+import { SITE_URL } from "./site";
 
 const display = Barlow_Condensed({
   variable: "--font-display",
@@ -20,9 +21,23 @@ const mono = IBM_Plex_Mono({
   weight: ["400", "500", "600"],
 });
 
+const description =
+  "Ask NBA questions in plain English. Answers come from play-by-play since 1996-97 (every " +
+  "possession, lineup and shot), with the SQL and box scores to check them.";
+
 export const metadata: Metadata = {
-  title: "Beyond the Box",
-  description: "Ask NBA questions in plain English, answered with SQL over possession data.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "Beyond the Box: NBA stats in plain English", template: "%s · Beyond the Box" },
+  description,
+  applicationName: "Beyond the Box",
+  openGraph: {
+    type: "website",
+    siteName: "Beyond the Box",
+    title: "Beyond the Box: NBA stats in plain English",
+    description,
+    url: "/",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 // Cloudflare Web Analytics (cookieless page views). Set at build time from deploy/.env;

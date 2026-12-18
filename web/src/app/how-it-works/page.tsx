@@ -3,8 +3,15 @@ import Link from "next/link";
 import s from "./how.module.css";
 
 export const metadata: Metadata = {
-  title: "How it works · Beyond the Box",
+  title: "How it works",
   description: "Where the data comes from, how answers are built, and how they are checked.",
+  alternates: { canonical: "/how-it-works" },
+  // Setting openGraph here replaces the root's, so name the shared card image again.
+  openGraph: {
+    title: "How it works · Beyond the Box",
+    url: "/how-it-works",
+    images: { url: "/opengraph-image", width: 1200, height: 630 },
+  },
 };
 
 export default function HowItWorks() {
