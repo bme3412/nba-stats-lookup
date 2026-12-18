@@ -70,6 +70,9 @@ def expand_macros(sql: str, metrics: dict[str, Metric]) -> tuple[str, list[str]]
                 raise GuardError(f"unknown macro option {o!r} in {m.group(0)}; use "
                                  f"opponent, per_game, per_100_possessions or total")
         metric = metrics[name]
+        if perspective == "opponent" and metric.source != "team_possessions":
+            raise GuardError(f"{name} comes from {metric.source} and has no :opponent version; "
+                             f"filter {metric.source} by opponent instead")
         if normalize and metric.normalize_by == "none" and normalize != "total":
             raise GuardError(f"{name} is already a rate; it can't be normalized {normalize}")
         if name not in used:

@@ -18,6 +18,10 @@
 #                 Count metrics can also be shown as raw totals (normalize='total').
 #   decimals      display rounding
 #   caveat        what a careful reader should know; shown with every answer
+#   source        optional: team_possessions (default) or player_box. A player_box metric is an
+#                 aggregate over official player box scores (GROUP BY player_id for players,
+#                 or team: player totals equal the team box). No {off}/{def}, no opponent
+#                 version, and it must be a rate (normalize_by: none).
 #
 # Typical grouping: GROUP BY team (one row per team), filter by season/season_type/dates.
 # On-court filters: list_contains(lineup, <player_id>) for "with X on the floor".
@@ -185,3 +189,13 @@ metrics:
     normalize_by: none
     decimals: 1
     caveat: Uses game clock, so time after free throws and other dead balls is included. Offensive-rebound resets lengthen a possession instead of starting a new one.
+
+  true_shooting_pct:
+    label: True shooting %
+    source: player_box
+    definition: Points per scoring attempt, counting free throws, PTS / (2 * (FGA + 0.44 * FTA)). Credits threes and free throws, unlike FG%.
+    sql: "100.0 * sum(pts) / nullif(2 * (sum(fga) + 0.44 * sum(fta)), 0)"
+    unit: pct
+    normalize_by: none
+    decimals: 1
+    caveat: From official player box scores. The 0.44 factor estimates how many free throws make up one trip (and-ones, technicals and three-shot fouls make it inexact). A single game or a few attempts is a very noisy sample; show FGA and FTA alongside.

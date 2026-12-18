@@ -28,7 +28,8 @@ def main() -> None:
     metrics = load_metrics()
     con = duckdb.connect(str(DB_PATH), read_only=True)
 
-    league = con.execute(render_query(list(metrics), group_by=["season", "season_type"],
+    team_metrics = [n for n, m in metrics.items() if m.source == "team_possessions"]
+    league = con.execute(render_query(team_metrics, group_by=["season", "season_type"],
                                       order_by="season, season_type", metrics=metrics)).df()
     league.to_csv(REPORTS / "metrics_league.csv", index=False)
 

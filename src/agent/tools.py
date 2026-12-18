@@ -45,7 +45,8 @@ TOOLS = [
             "{{metric:opponent}} (what the team allowed), and for count metrics "
             "{{metric:per_game}}, {{metric:per_100_possessions}} or {{metric:total}}; options "
             "combine, e.g. {{points:opponent:per_game}}. Macros are aggregates over "
-            f"team_possessions, so use them with GROUP BY. At most {MAX_ROWS} rows are "
+            f"their metric's source table (team_possessions unless list_metrics says "
+            f"player_box), so use them with GROUP BY. At most {MAX_ROWS} rows are "
             "returned, and a query is stopped after 20 seconds. The last query run with "
             "purpose 'answer' should be the one whose rows answer the question; they are shown "
             "to the user. A query with purpose 'sources' lists the games the answer rests on "
@@ -148,9 +149,12 @@ def get_schema(con: duckdb.DuckDBPyConnection) -> dict:
 def list_metrics(metrics: dict[str, Metric]) -> dict:
     return {"usage": "In run_sql write {{name}} (or {{name:opponent}}, {{name:per_game}}, ...) "
                      "instead of a formula. Rate metrics (normalize_by none) take only "
-                     ":opponent.",
+                     ":opponent. Each metric is an aggregate over its source table: "
+                     "team_possessions, or player_box (players, or teams as the sum of "
+                     "their players; no :opponent).",
             "metrics": [{"name": m.name, "label": m.label, "definition": m.definition,
-                         "unit": m.unit, "normalize_by": m.normalize_by, "caveat": m.caveat}
+                         "unit": m.unit, "normalize_by": m.normalize_by, "source": m.source,
+                         "caveat": m.caveat}
                         for m in metrics.values()]}
 
 

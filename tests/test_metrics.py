@@ -75,9 +75,10 @@ def test_missing_field_is_an_error(tmp_path):
 
 def test_every_metric_runs_by_team_and_league(con, metrics):
     c, _ = con
-    by_team = q(c, list(metrics), group_by=["team"], metrics=metrics)
+    team_metrics = [n for n, m in metrics.items() if m.source == "team_possessions"]
+    by_team = q(c, team_metrics, group_by=["team"], metrics=metrics)
     assert len(by_team) == 4  # ATL, BOS, DET, MIL
-    league = q(c, list(metrics), metrics=metrics)
+    league = q(c, team_metrics, metrics=metrics)
     assert league.notna().all(axis=None)
 
 
@@ -139,4 +140,36 @@ def test_pace_adjusts_for_overtime(con, metrics):
 
 def test_unknown_metric_name_raises(metrics):
     with pytest.raises(KeyError, match="metrics.yaml"):
+        render_query(["usage_rate"], metrics=metrics)
+
+
+# --- player_box metrics -------------------------------------------------------------------
+
+@pytest.mark.parametrize("bad,msg", [
+    (dict(sql="sum(pts) FILTER (WHERE side = {off})"), "no sides"),
+    (dict(sql="sum(points)"), "unknown columns"),
+    (dict(unit="count", normalize_by="per_game"), "must be rates"),
+    (dict(source="shots"), "source must be"),
+])
+def test_player_box_validation(bad, msg):
+    base = dict(name="x", label="X", definition="d", unit="pct", normalize_by="none",
+                decimals=1, caveat="c", sql="100.0 * sum(fgm) / sum(fga)", source="player_box")
+    errs = validate_metric(Metric(**{**base, **bad}))
+    assert any(msg in e for e in errs), errs
+
+
+def test_true_shooting_by_hand(metrics):
+    # Tyrese Maxey, DAL @ PHI 2026-12-17: 31 pts, 16 FGA, 8 FTA -> 31 / (2 * 19.52) = 79.4
+    ts = metrics["true_shooting_pct"]
+    c = duckdb.connect()
+    c.execute((ROOT / "src" / "db" / "schema.sql").read_text())
+    c.execute("""INSERT INTO player_box (game_id, season, season_type, game_date, player_id,
+                 player_name, team, opponent, pts, fga, fta, double_double, triple_double)
+                 VALUES ('0022600382', '2026-27', 'Regular Season', '2026-12-17', 1630178,
+                         'Tyrese Maxey', 'PHI', 'DAL', 31, 16, 8, false, false)""")
+    v = c.execute(f"SELECT round({ts.expr()}, {ts.decimals}) FROM player_box").fetchone()[0]
+    assert v == 79.4
+    with pytest.raises(ValueError, match="opponent"):
+        ts.expr("opponent")
+    with pytest.raises(ValueError, match="team_possessions metrics only"):
         render_query(["true_shooting_pct"], metrics=metrics)

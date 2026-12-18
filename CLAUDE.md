@@ -157,6 +157,9 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
   `normalize_by`, `decimals`, `caveat`. Each `sql` is ONE aggregate expression over the
   `team_possessions` view (one row per possession per team, `side` = 'offense'/'defense'),
   written with `{off}`/`{def}` placeholders, never literal side strings.
+  Exception: `source: player_box` metrics (`true_shooting_pct`) aggregate the official player
+  box scores (by player_id, or by team: player totals equal team_box). They have no sides, no
+  `:opponent` version (the guard rejects it), must be rates, and are not in `render_query`.
 - `src/metrics/registry.py`: `load_metrics()` validates (sqlglot parse, known columns, aggregate
   only, no subqueries); `render_query(names, group_by, where, perspective, normalize)` builds
   the SELECT. `perspective='opponent'` swaps sides (gives "allowed" numbers).

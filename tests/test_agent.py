@@ -54,6 +54,7 @@ def db(tmp_path_factory):
     ("SELECT {{true_shooting}} FROM team_possessions", "unknown metric"),
     ("SELECT {{offensive_rating:per_game}} FROM team_possessions", "already a rate"),
     ("SELECT {{points:sideways}} FROM team_possessions", "unknown macro option"),
+    ("SELECT {{true_shooting_pct:opponent}} FROM player_box", "no :opponent"),
 ])
 def test_guard_rejects(sql, msg):
     with pytest.raises(GuardError, match=msg):
