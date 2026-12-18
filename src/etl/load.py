@@ -544,7 +544,14 @@ def validate(seasons: list[str]) -> pd.DataFrame:
         })
     con.close()
     out = pd.DataFrame(summary)
-    out.to_csv(REPORTS / "validation_summary.csv", index=False)
+    # Replace only the seasons validated here, so a nightly (current season only) keeps
+    # the other seasons' rows.
+    path = REPORTS / "validation_summary.csv"
+    merged = out
+    if path.exists():
+        prev = pd.read_csv(path)
+        merged = pd.concat([prev[~prev.season.isin(out.season)], out], ignore_index=True)
+    merged.sort_values("season").to_csv(path, index=False)
     return out
 
 
