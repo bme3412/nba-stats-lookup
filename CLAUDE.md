@@ -1,9 +1,9 @@
 # NBA stats query engine
 
 Ask NBA questions in plain English; Claude answers with SQL against a possession-level DuckDB
-warehouse. Shared by invitation (decided 2026-12-17): deployed on one Hetzner server with
-personal access codes and daily question caps (deploy/). Not open to the public: every
-question spends the owner's Anthropic key.
+warehouse. Deployed on one Hetzner server (deploy/), https://5-161-221-248.sslip.io. Open link
+since 2026-12-17 (`ACCESS_OPEN=1`, no code), capped at 60 questions a day in total: every
+question spends the owner's Anthropic key, so never run it without a cap.
 
 Work phase by phase. Stop for the user's review at the end of each phase.
 
@@ -225,9 +225,10 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
   the rest to the UI), `api` (deploy/Dockerfile.api), `web` (Next.js standalone build,
   deploy/Dockerfile.web). No domain yet: `SITE_ADDRESS=<ip-with-dashes>.sslip.io`.
 - Access (`src/api/access.py`): `ACCESS_CODES` (name:code pairs) gates every endpoint except
-  `/api/health`; caps of 30 questions per code and 100 per day overall (US Eastern days),
-  counted before the agent runs; `USAGE_LOG` keeps the counts across restarts. No codes set
-  (local): no gate.
+  `/api/health`; caps per code (`DAILY_LIMIT_PER_CODE`) and per day overall
+  (`DAILY_LIMIT_TOTAL`, US Eastern days), counted before the agent runs; `USAGE_LOG` keeps the
+  counts across restarts. `ACCESS_OPEN=1`: no code, caps still on (counted as "public"); the
+  live server runs this way with both caps at 60. No codes and not open (local): no gate, no caps.
 - Data is built on the Mac (stats.nba.com may block cloud servers) and uploaded with
   `make deploy-data HOST=...` / `make publish HOST=...` (nightly + upload); the API restarts
   to pick it up. Runbook: deploy/README.md. Secrets live only in deploy/.env on the server.

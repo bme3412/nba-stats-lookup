@@ -33,6 +33,18 @@ def test_identify(tmp_path):
     assert A.Access(codes={}).identify(None) == "local"   # no codes: no gate
 
 
+def test_open_mode_needs_no_code_but_keeps_the_cap(tmp_path):
+    a = A.Access(codes={}, open=True, per_code=2, total=2, log_path=tmp_path / "u.jsonl",
+                 clock=lambda: DAY1)
+    assert not a.enabled
+    name = a.identify(None)
+    assert name == "public"
+    a.charge(name, "q1")
+    assert a.charge(name, "q2")["remaining_today"] == 0
+    with pytest.raises(A.LimitReached):
+        a.charge(name, "q3")
+
+
 def test_caps_per_code_and_total_and_reset_next_day(tmp_path):
     now = [DAY1]
     a = make(tmp_path, clock=lambda: now[0])

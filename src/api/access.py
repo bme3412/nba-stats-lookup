@@ -2,6 +2,8 @@
 
 Configured from the environment (see deploy/.env.example):
   ACCESS_CODES           "name:code,name:code". Empty or unset: no gate (local development).
+  ACCESS_OPEN            "1": no codes needed, but the caps still apply, counted under the
+                         name "public" (an open link that cannot run up an unlimited bill).
   DAILY_LIMIT_PER_CODE   questions per code per day (default 30)
   DAILY_LIMIT_TOTAL      questions per day across all codes (default 100)
   USAGE_LOG              JSON-lines log of questions asked (default data/state/usage.jsonl);
@@ -55,6 +57,7 @@ class Access:
     per_code: int = 30
     total: int = 100
     log_path: Path | None = None
+    open: bool = False                    # no codes, caps on
     clock: callable = time.time
     _used: dict[str, int] = field(default_factory=dict)
     _day: str = ""
@@ -66,13 +69,19 @@ class Access:
         a = cls(codes=parse_codes(os.environ.get("ACCESS_CODES")),
                 per_code=int(os.environ.get("DAILY_LIMIT_PER_CODE", 30)),
                 total=int(os.environ.get("DAILY_LIMIT_TOTAL", 100)),
-                log_path=Path(log))
+                log_path=Path(log),
+                open=os.environ.get("ACCESS_OPEN", "").strip().lower() in ("1", "true", "yes"))
         a._load_today()
         return a
 
     @property
     def enabled(self) -> bool:
-        return bool(self.codes)
+        """A code is required."""
+        return bool(self.codes) and not self.open
+
+    @property
+    def capped(self) -> bool:
+        return self.enabled or self.open
 
     def _today(self) -> str:
         return datetime.fromtimestamp(self.clock(), DAY_TZ).date().isoformat()
@@ -96,6 +105,8 @@ class Access:
 
     def identify(self, code: str | None) -> str:
         """The name for a code. Raises AccessDenied. Without codes configured: 'local'."""
+        if self.open:
+            return "public"
         if not self.enabled:
             return "local"
         for known, name in self.codes.items():
@@ -110,13 +121,13 @@ class Access:
             total_used = sum(self._used.values())
             left = min(self.per_code - used, self.total - total_used)
             return {"name": name, "used_today": used, "limit_per_day": self.per_code,
-                    "remaining_today": max(0, left) if self.enabled else None}
+                    "remaining_today": max(0, left) if self.capped else None}
 
     def charge(self, name: str, question: str) -> dict:
         """Count one question for `name`, or raise LimitReached. Returns the new status."""
         with self._lock:
             self._roll()
-            if self.enabled:
+            if self.capped:
                 if self._used.get(name, 0) >= self.per_code:
                     raise LimitReached(
                         f"You've used all {self.per_code} questions for today. "
