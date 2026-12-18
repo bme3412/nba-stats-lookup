@@ -77,3 +77,14 @@ Open `https://203-0-113-5.sslip.io`, enter your code, ask a question.
 - Usage today: `tail -n 50 /opt/nba-stats/deploy/state/usage.jsonl`
 - Logs: `docker compose logs --tail 100 api`
 - Health: `curl https://203-0-113-5.sslip.io/api/health`
+
+## Daily update (launchd on the Mac)
+
+`deploy/nightly_publish.sh <host>` runs `make publish` (new games, rebuild, upload). A launchd
+agent runs it at 08:00 every day (if the Mac is asleep then, when it wakes):
+`~/Library/LaunchAgents/com.beyond-the-boxscore.nightly.plist`, log in
+`~/Library/Logs/nba-stats-nightly.log`.
+
+- Run now: `launchctl kickstart gui/$(id -u)/com.beyond-the-boxscore.nightly`
+- Status: `launchctl print gui/$(id -u)/com.beyond-the-boxscore.nightly | grep "last exit"`
+- Stop: `launchctl bootout gui/$(id -u)/com.beyond-the-boxscore.nightly`
