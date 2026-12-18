@@ -1,7 +1,7 @@
 # NBA stats query engine
 
 Ask NBA questions in plain English; Claude answers with SQL against a possession-level DuckDB
-warehouse. Deployed on one Hetzner server (deploy/), https://5-161-221-248.sslip.io. Open link
+warehouse. Deployed on one Hetzner server (deploy/), https://beyond-the-boxscore.com. Open link
 since 2026-12-17 (`ACCESS_OPEN=1`, no code), capped at 60 questions a day in total: every
 question spends the owner's Anthropic key, so never run it without a cap.
 
