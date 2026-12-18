@@ -124,11 +124,11 @@ class Access:
                 if sum(self._used.values()) >= self.total:
                     raise LimitReached("The app's daily question limit is used up. "
                                        "It resets at midnight US Eastern.")
-            self._used[name] = self._used.get(name, 0) + 1
-            if self.log_path:
+            if self.log_path:  # log first: a failed write must not use up a question
                 self.log_path.parent.mkdir(parents=True, exist_ok=True)
                 with self.log_path.open("a") as f:
                     f.write(json.dumps({"ts": round(self.clock(), 3), "day": self._day,
                                         "name": name, "event": "ask",
                                         "question": question[:300]}) + "\n")
+            self._used[name] = self._used.get(name, 0) + 1
         return self.status(name)

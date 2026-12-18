@@ -28,7 +28,11 @@ curl -fsSL https://get.docker.com | sh
 git clone https://github.com/bme3412/nba-stats-lookup.git /opt/nba-stats
 cd /opt/nba-stats/deploy
 cp .env.example .env && nano .env
+mkdir -p data state && chown 1000:1000 state   # the API runs as uid 1000 and writes the usage log here
 ```
+
+On a server with 2 GB RAM, add swap before building (the Next.js build needs it):
+`fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab`
 
 In `.env`:
 

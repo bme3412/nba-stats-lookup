@@ -10,7 +10,8 @@ COPY metrics.yaml ./
 ENV PATH=/app/.venv/bin:$PATH \
     NBA_DB_PATH=/data/warehouse.duckdb \
     USAGE_LOG=/state/usage.jsonl
-RUN useradd --create-home app && mkdir -p /state && chown app /state
+# uid 1000: the host's deploy/state must be owned by 1000 (README step 2)
+RUN useradd --create-home --uid 1000 app && mkdir -p /state && chown app /state
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"
