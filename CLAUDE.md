@@ -232,6 +232,8 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
 - Data is built on the Mac (stats.nba.com may block cloud servers) and uploaded with
   `make deploy-data HOST=...` / `make publish HOST=...` (nightly + upload); the API restarts
   to pick it up. Runbook: deploy/README.md. Secrets live only in deploy/.env on the server.
+- Analytics: Cloudflare Web Analytics beacon in `web/src/app/layout.tsx`, only when
+  `CF_BEACON_TOKEN` is set in deploy/.env (a build arg of the web image). No cookies, no CSP to update.
 
 ## Layout
 - `src/etl/`: `download.py` (nba_data bulk), `nba_api_client.py` (cached/paced nba_api),

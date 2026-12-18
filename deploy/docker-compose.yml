@@ -12,7 +12,11 @@ services:
     restart: unless-stopped
 
   web:
-    build: { context: .., dockerfile: deploy/Dockerfile.web }
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        CF_BEACON_TOKEN: ${CF_BEACON_TOKEN:-}   # baked into the page at build time
     restart: unless-stopped
 
   caddy:

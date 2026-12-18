@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Barlow_Condensed, IBM_Plex_Mono, Newsreader } from "next/font/google";
 import "./globals.css";
 
@@ -24,10 +25,23 @@ export const metadata: Metadata = {
   description: "Ask NBA questions in plain English, answered with SQL over possession data.",
 };
 
+// Cloudflare Web Analytics (cookieless page views). Set at build time from deploy/.env;
+// unset (local dev) means no beacon.
+const cfBeaconToken = process.env.NEXT_PUBLIC_CF_BEACON_TOKEN;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${serif.variable} ${mono.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {cfBeaconToken && (
+          <Script
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            data-cf-beacon={JSON.stringify({ token: cfBeaconToken })}
+            strategy="afterInteractive"
+          />
+        )}
+      </body>
     </html>
   );
 }

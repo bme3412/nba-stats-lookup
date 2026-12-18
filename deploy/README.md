@@ -43,6 +43,9 @@ In `.env`:
   monthly spend limit as a backstop to the daily caps.
 - `ACCESS_CODES`: `name:code` pairs. Make codes with `openssl rand -hex 12`. One per person, so
   you can see usage and revoke a code by deleting it.
+- `CF_BEACON_TOKEN` (optional): Cloudflare Web Analytics, cookieless page views. In the
+  Cloudflare dashboard, Web Analytics > Add a site > enter the hostname, copy the token from the
+  snippet. It is baked in at build time: `docker compose up -d --build web` after changing it.
 
 ## 3. Upload the warehouse (on your Mac)
 
