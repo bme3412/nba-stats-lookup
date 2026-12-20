@@ -463,10 +463,16 @@ function CodeGate({ onAccepted }: { onAccepted: () => void }) {
 /** A question page (/q/<slug>), for the links on the start screen. */
 export type QuestionLink = { slug: string; group: string; question: string; team: string | null };
 
-/** Links to the daily question pages: league-wide ones as a list, per-team ones as tricodes. */
+const DAILY_SHOWN = 5;
+
+/** Links to the daily question pages: league-wide ones as a list, per-team ones as tricodes.
+ *  The first few show; "Show all" reveals the rest. Every link stays in the HTML (hidden with
+ *  CSS), so crawlers still find all the pages from the start screen. */
 function DailyQuestions({ questions }: { questions: QuestionLink[] }) {
+  const [open, setOpen] = useState(false);
   const league = questions.filter((q) => !q.team);
   const teams = questions.filter((q) => q.team);
+  const extra = Math.max(0, league.length - DAILY_SHOWN) + teams.length;
   if (!questions.length) return null;
   return (
     <section className={s.daily} aria-labelledby="daily-title">
@@ -475,15 +481,15 @@ function DailyQuestions({ questions }: { questions: QuestionLink[] }) {
         Questions the box score can&apos;t answer, recounted after every night of games.{" "}
         <Link href="/q">All questions</Link>
       </p>
-      <ul className={s.dailyList}>
-        {league.map((q) => (
-          <li key={q.slug}>
+      <ul id="daily-list" className={open ? `${s.dailyList} ${s.dailyOpen}` : s.dailyList}>
+        {league.map((q, i) => (
+          <li key={q.slug} className={!open && i >= DAILY_SHOWN ? s.dailyHidden : undefined}>
             <Link href={`/q/${q.slug}`}>{q.question}</Link>
           </li>
         ))}
       </ul>
       {teams.length > 0 && (
-        <p className={s.dailyTeams}>
+        <p className={open ? s.dailyTeams : s.dailyHidden}>
           <span>On/off by team</span>
           {teams.map((q) => (
             <Link key={q.slug} href={`/q/${q.slug}`} title={q.question}>
@@ -491,6 +497,12 @@ function DailyQuestions({ questions }: { questions: QuestionLink[] }) {
             </Link>
           ))}
         </p>
+      )}
+      {extra > 0 && (
+        <button type="button" className={s.dailyMore} aria-expanded={open} aria-controls="daily-list"
+          onClick={() => setOpen((o) => !o)}>
+          {open ? "Show fewer" : `Show all ${questions.length} questions`}
+        </button>
       )}
     </section>
   );

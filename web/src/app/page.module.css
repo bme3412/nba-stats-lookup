@@ -229,9 +229,6 @@
 .dailyList {
   list-style: none;
   margin-top: 12px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  column-gap: 28px;
   border-top: 1px solid var(--rule);
 }
 
@@ -248,6 +245,34 @@
   gap: 4px 12px;
   font-family: var(--font-mono-stack);
   font-size: 13.5px;
+}
+
+.dailyOpen {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  column-gap: 28px;
+}
+
+.dailyHidden {
+  display: none;
+}
+
+.dailyMore {
+  margin-top: 14px;
+  background: none;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-family: var(--font-display-stack);
+  font-weight: 600;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.dailyMore:hover {
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .dailyTeams span {
