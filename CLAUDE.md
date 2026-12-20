@@ -214,7 +214,8 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
   picker in `web/src/app/composer.tsx`. Tags go to `/api/ask*` as `mentions` and
   `Agent.ask(mentions=...)` appends them to the question as exact tricodes / player_ids.
 - `Agent.ask(q, on_event=...)` emits progress labels.
-- `web/` (Next.js 16, App Router), titled "Beyond the Box": one client page (`src/app/desk.tsx`) that calls the API directly
+- `web/` (Next.js 16, App Router), titled "Beyond the Boxscore" (`SITE_NAME` in `src/app/site.ts`;
+  one name everywhere, matching the domain, decided 2026-12-20): one client page (`src/app/desk.tsx`) that calls the API directly
   (`NEXT_PUBLIC_API_URL`, default http://127.0.0.1:8000; CORS allows localhost:3000). It shows the
   answer, a chart picked from the result table's shape (`src/app/chart.tsx`: ranked horizontal
   bars by default; a line for seasons in order; a dumbbell when two columns measure the same
@@ -222,6 +223,35 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
   and the SQL. `/how-it-works` is a short writeup of the data, what happens when you ask, how the numbers
   are checked, and the limits.
   This Next.js version differs from older ones: read `web/node_modules/next/dist/docs/` first.
+
+## Question pages and SEO (Phase 6)
+- `pages.yaml` (repo root): one entry per indexable page at `/q/<slug>`: a question, a fixed
+  query, and an answer-sentence template. 18 league-wide pages plus one on/off page per team
+  (`for_each: team`), all for the current regular season, on things box scores can't show
+  (comebacks, on/off, lineups, shots after offensive rebounds, possession-based ratings).
+- `make pages` (`src/pages/build.py`) runs every query through the agent's guard (same
+  allowlist; rates come from metric macros, never inline formulas) and writes
+  `data/pages/<slug>.json` + `index.json`. No Claude calls. `make publish` runs it after the
+  nightly build and `deploy/push_data.sh` uploads `data/pages/`.
+- Answer sentences must stand alone (number, season, "through" date) and use no pronouns for
+  players. Count stats need `answer_tied`. Sample minimums are shares of the team's
+  possessions, not fixed counts, so they hold all season.
+- API: `GET /api/pages`, `GET /api/pages/{slug}` read those files (`NBA_PAGES_DIR`); they need
+  no access code and are not counted against the caps.
+- Web: `src/app/pages-data.ts` reads them server-side from `API_INTERNAL_URL` (`http://api:8000`
+  in deploy/, localhost:8000 locally) with `use cache` (refresh 15 min; 1 min after a miss).
+  `q/[slug]/page.tsx` is fully static HTML (`ensureStatic = 'navigation'`: no streamed holes,
+  so crawlers without JavaScript get the answer and table), with FAQPage + Dataset +
+  BreadcrumbList JSON-LD. `/q` lists all pages; the start screen links them ("Answered daily").
+  `/?q=...` fills the composer without sending.
+- The Docker build has no API: pages render on first request, and `/`, `/q`, `sitemap.xml` and
+  `llms.txt` fill in a minute or two after a web deploy.
+- `sitemap.ts` lists the pages from the API; `robots.ts` names the AI crawlers (allowed
+  everywhere but `/api/`); `/llms.txt` lists every page with its current answer and all
+  metric definitions.
+- IndexNow: `deploy/indexnow.sh` sends the live sitemap's URLs after the daily upload (key =
+  the 32-hex `.txt` in `web/public/`; it sends nothing until that file is live).
+- Not built yet: shareable links for visitors' own answers (noindex), per-page social cards.
 
 ## Deployment (deploy/)
 - One Hetzner server, Docker Compose: Caddy (HTTPS, `/api/*` to the API unbuffered for SSE,
@@ -247,6 +277,7 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
   validation), `nightly.py`
 - `overrides/<game_id>.yaml`: `note:` plus `actions:` ops (`delete`, `set`, `insert_after`) keyed
   by feed `actionNumber`; applied in `load.apply_overrides`
+- `src/pages/build.py` + `pages.yaml`: the question pages (`/q/<slug>`)
 - `src/db/schema.sql`: warehouse DDL
 - `data/raw/`, `data/parquet/`, `data/warehouse.duckdb`: data (git-ignored)
 - `overrides/`: manual play-by-play fixes
@@ -259,6 +290,7 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
 - `make etl`: download (if missing) and build all seasons. The warehouse is built into a new
   file and swapped in, so a running API does not block it; restart the API afterwards.
 - `make nightly`: pull new current-season games and rebuild 2026-27
+- `make pages`: rebuild the question pages into `data/pages/`
 - `make api` + `make web`: run the backend and the UI (http://localhost:3000)
 - `make ask Q="..."` (or `make ask` for interactive; follow-ups keep context)
 - `uv run pytest`

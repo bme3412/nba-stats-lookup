@@ -8,6 +8,7 @@ import {
 import Composer from "./composer";
 import AnswerChart from "./chart";
 import ShotChart from "./shotchart";
+import { SITE_NAME } from "./site";
 import s from "./page.module.css";
 
 type Step = { label: string; at: number };
@@ -416,7 +417,7 @@ function CodeGate({ onAccepted }: { onAccepted: () => void }) {
       <header className={s.masthead}>
         <div className={s.brand}>
           <span className={s.mark} aria-hidden="true" />
-          <span className={s.brandText}>Beyond the Box</span>
+          <span className={s.brandText}>{SITE_NAME}</span>
         </div>
       </header>
       <main className={s.gate}>
@@ -459,7 +460,43 @@ function CodeGate({ onAccepted }: { onAccepted: () => void }) {
   );
 }
 
-export default function Desk() {
+/** A question page (/q/<slug>), for the links on the start screen. */
+export type QuestionLink = { slug: string; group: string; question: string; team: string | null };
+
+/** Links to the daily question pages: league-wide ones as a list, per-team ones as tricodes. */
+function DailyQuestions({ questions }: { questions: QuestionLink[] }) {
+  const league = questions.filter((q) => !q.team);
+  const teams = questions.filter((q) => q.team);
+  if (!questions.length) return null;
+  return (
+    <section className={s.daily} aria-labelledby="daily-title">
+      <h2 id="daily-title" className={s.factsTitle}>Answered daily</h2>
+      <p className={s.dailySub}>
+        Questions the box score can&apos;t answer, recounted after every night of games.{" "}
+        <Link href="/q">All questions</Link>
+      </p>
+      <ul className={s.dailyList}>
+        {league.map((q) => (
+          <li key={q.slug}>
+            <Link href={`/q/${q.slug}`}>{q.question}</Link>
+          </li>
+        ))}
+      </ul>
+      {teams.length > 0 && (
+        <p className={s.dailyTeams}>
+          <span>On/off by team</span>
+          {teams.map((q) => (
+            <Link key={q.slug} href={`/q/${q.slug}`} title={q.question}>
+              {q.team}
+            </Link>
+          ))}
+        </p>
+      )}
+    </section>
+  );
+}
+
+export default function Desk({ questions = [] }: { questions?: QuestionLink[] }) {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
   const [needCode, setNeedCode] = useState(false);
@@ -483,6 +520,18 @@ export default function Desk() {
       },
       (e: Error) => (e instanceof AccessError ? setNeedCode(true) : setMetaError(e.message)),
     );
+  }, []);
+
+  // /?q=... (the "ask a follow-up" link on a question page) fills the box; it is not sent
+  // until the visitor presses Ask, so a link can't spend a question.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (!q) return;
+    const timer = setTimeout(() => {
+      setDraft(q.slice(0, 1000));
+      input.current?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -577,7 +626,7 @@ export default function Desk() {
           <button type="button" className={s.brand} onClick={newConversation}
             title="Home">
             <span className={s.mark} aria-hidden="true" />
-            <span className={s.brandText}>Beyond the Box</span>
+            <span className={s.brandText}>{SITE_NAME}</span>
           </button>
         </h1>
         <nav className={s.nav}>
@@ -620,6 +669,7 @@ export default function Desk() {
               ))}
             </div>
             {meta && <DataFacts meta={meta} first={regular[0]?.season} />}
+            <DailyQuestions questions={questions} />
           </section>
         ) : (
           turns.map((t) => <TurnView key={t.id} turn={t} now={now} teams={meta?.teams ?? []} />)

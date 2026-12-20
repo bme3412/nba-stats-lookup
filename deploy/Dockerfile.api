@@ -1,4 +1,5 @@
-# API: FastAPI + the Claude agent. Reads the warehouse from /data (mounted read-only).
+# API: FastAPI + the Claude agent. Reads the warehouse and the question pages from /data
+# (mounted read-only).
 FROM python:3.12-slim
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 WORKDIR /app
@@ -9,6 +10,7 @@ COPY src ./src
 COPY metrics.yaml ./
 ENV PATH=/app/.venv/bin:$PATH \
     NBA_DB_PATH=/data/warehouse.duckdb \
+    NBA_PAGES_DIR=/data/pages \
     USAGE_LOG=/state/usage.jsonl
 # uid 1000: the host's deploy/state must be owned by 1000 (README step 2)
 RUN useradd --create-home --uid 1000 app && mkdir -p /state && chown app /state

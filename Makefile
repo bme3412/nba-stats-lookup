@@ -1,4 +1,4 @@
-.PHONY: etl download build nightly test validate metrics ask api web evals deploy-data publish
+.PHONY: etl download build nightly test validate metrics pages ask api web evals deploy-data publish
 
 etl: download build
 
@@ -20,6 +20,10 @@ test:
 metrics:
 	uv run python -m src.metrics.sanity
 
+# Rebuild the question pages (/q/<slug>) from pages.yaml into data/pages/ (no API calls)
+pages:
+	uv run python -m src.pages.build
+
 # make ask Q="Which team has the best net rating?"   (no Q = interactive)
 ask:
 	uv run python -m src.agent.cli $(if $(Q),"$(Q)",-i)
@@ -36,10 +40,10 @@ web:
 evals:
 	uv run python -m evals.run $(if $(ONLY),--only $(ONLY),)
 
-# Upload data/warehouse.duckdb to the server and restart its API (deploy/README.md)
+# Upload data/warehouse.duckdb and data/pages/ to the server and restart its API (deploy/README.md)
 #   make deploy-data HOST=root@203.0.113.5
 deploy-data:
 	deploy/push_data.sh $(HOST)
 
-# Nightly update here, then upload: make publish HOST=root@203.0.113.5
-publish: nightly deploy-data
+# Nightly update and question pages here, then upload: make publish HOST=root@203.0.113.5
+publish: nightly pages deploy-data

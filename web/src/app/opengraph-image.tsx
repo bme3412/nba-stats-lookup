@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
+import { SITE_NAME } from "./site";
 
 // Social card for every page (X, LinkedIn, Slack, iMessage). Colors from globals.css.
-export const alt = "Beyond the Box: ask NBA questions in plain English";
+export const alt = `${SITE_NAME}: ask NBA questions in plain English`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -30,7 +31,7 @@ export default function Image() {
             <div style={{ position: "absolute", left: 24, top: 0, width: 3, height: 50, background: ink }} />
             <div style={{ position: "absolute", top: 24, left: 0, height: 3, width: 50, background: ink }} />
           </div>
-          <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: 1 }}>BEYOND THE BOX</div>
+          <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: 1 }}>{SITE_NAME.toUpperCase()}</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
           <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, maxWidth: 1000 }}>

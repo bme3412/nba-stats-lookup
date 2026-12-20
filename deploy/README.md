@@ -1,4 +1,4 @@
-# Deploying Beyond the Box (Hetzner, one server)
+# Deploying Beyond the Boxscore (Hetzner, one server)
 
 One small server runs three containers: **Caddy** (HTTPS, routing), **web** (Next.js) and
 **api** (FastAPI + the Claude agent). The warehouse is built on your Mac and uploaded; the
@@ -68,9 +68,20 @@ Open `https://203-0-113-5.sslip.io`, enter your code, ask a question.
 ## Updating
 
 - **Data** (nightly or whenever): on your Mac, `make publish HOST=root@203.0.113.5` runs the
-  nightly update and uploads the result.
+  nightly update, rebuilds the question pages (`/q/...`, `make pages`) and uploads both.
+  The site picks up new pages within about 15 minutes.
 - **Code:** on the server, `cd /opt/nba-stats && git pull && cd deploy && docker compose up -d --build`.
 - **Codes or caps:** edit `deploy/.env`, then `docker compose up -d api`.
+
+## Search engines
+
+- Google: add the domain in Search Console (DNS TXT record), then submit
+  `https://<site>/sitemap.xml`.
+- Bing: add the site in Bing Webmaster Tools (it can import from Search Console). ChatGPT's
+  search draws on Bing's index. IndexNow pings need no setup beyond the key file in
+  `web/public/`.
+- Check a page the way a crawler sees it: `curl -s https://<site>/q/best-net-rating | less`
+  (the answer sentence and the table are in the HTML).
 
 ## Checking on it
 
@@ -80,7 +91,8 @@ Open `https://203-0-113-5.sslip.io`, enter your code, ask a question.
 
 ## Daily update (launchd on the Mac)
 
-`deploy/nightly_publish.sh <host>` runs `make publish` (new games, rebuild, upload). A launchd
+`deploy/nightly_publish.sh <host>` runs `make publish` (new games, rebuild, question pages,
+upload), then `deploy/indexnow.sh` (tells Bing's IndexNow which URLs changed). A launchd
 agent runs it at 08:00 every day (if the Mac is asleep then, when it wakes):
 `~/Library/LaunchAgents/com.beyond-the-boxscore.nightly.plist`, log in
 `~/Library/Logs/nba-stats-nightly.log`.

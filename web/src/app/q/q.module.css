@@ -1,0 +1,143 @@
+/* Question pages (/q, /q/<slug>). Shell, masthead and sections come from how.module.css;
+   table, definitions and SQL from page.module.css. */
+
+.title {
+  font-family: var(--font-display-stack);
+  font-weight: 700;
+  font-size: clamp(30px, 4.6vw, 44px);
+  line-height: 1.04;
+  text-transform: uppercase;
+  max-width: 26ch;
+  margin-bottom: 18px;
+}
+
+.answer {
+  font-size: 22px;
+  line-height: 1.45;
+  max-width: 60ch;
+  border-left: 4px solid var(--accent);
+  padding-left: 16px;
+}
+
+.asOf {
+  margin-top: 14px;
+  font-family: var(--font-mono-stack);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.asOf a {
+  color: var(--ink-soft);
+  text-underline-offset: 3px;
+}
+
+.caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- ask your own ---------- */
+
+.ask {
+  margin-top: 44px;
+  padding: 22px 24px;
+  background: var(--paper-raised);
+  border: 1.5px solid var(--ink);
+  max-width: 66ch;
+}
+
+.ask h2,
+.related h2,
+.group h2 {
+  font-family: var(--font-display-stack);
+  font-weight: 700;
+  font-size: 24px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.ask p {
+  margin-top: 6px;
+  color: var(--ink-soft);
+}
+
+.askLink {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 18px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.askLink:hover {
+  color: var(--accent);
+}
+
+/* ---------- related questions, the /q list ---------- */
+
+.related,
+.group {
+  margin-top: 40px;
+  max-width: 70ch;
+}
+
+.related h2,
+.group h2 {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+}
+
+.related ul,
+.group ul {
+  list-style: none;
+}
+
+.related li,
+.group li {
+  border-bottom: 1px solid var(--rule);
+  padding: 11px 0;
+}
+
+.related a,
+.group a {
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 18px;
+}
+
+.related a:hover,
+.group a:hover {
+  color: var(--accent);
+}
+
+.group li p {
+  margin-top: 3px;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+/* per-team pages: a compact row of tricodes */
+.teamList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-top: 10px;
+}
+
+.related .teamList li {
+  border: none;
+  padding: 0;
+}
+
+.related .teamList a {
+  font-family: var(--font-mono-stack);
+  font-size: 14px;
+}

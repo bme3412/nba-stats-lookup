@@ -1,4 +1,4 @@
-# Beyond the Box
+# Beyond the Boxscore
 
 Ask questions about the NBA in plain English and get answers built from every possession since
 1996-97.

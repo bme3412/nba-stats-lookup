@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import { Barlow_Condensed, IBM_Plex_Mono, Newsreader } from "next/font/google";
 import "./globals.css";
-import { SITE_URL } from "./site";
+import { SITE_NAME, SITE_URL } from "./site";
 
 const display = Barlow_Condensed({
   variable: "--font-display",
@@ -27,13 +27,13 @@ const description =
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Beyond the Box: NBA stats in plain English", template: "%s · Beyond the Box" },
+  title: { default: `${SITE_NAME}: NBA stats in plain English`, template: `%s · ${SITE_NAME}` },
   description,
-  applicationName: "Beyond the Box",
+  applicationName: SITE_NAME,
   openGraph: {
     type: "website",
-    siteName: "Beyond the Box",
-    title: "Beyond the Box: NBA stats in plain English",
+    siteName: SITE_NAME,
+    title: `${SITE_NAME}: NBA stats in plain English`,
     description,
     url: "/",
   },

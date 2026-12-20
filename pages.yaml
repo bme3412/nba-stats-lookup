@@ -1,0 +1,611 @@
+# Question pages: the indexable pages at /q/<slug> (see CLAUDE.md, "Question pages").
+#
+# Each page is one question with a fixed query. `make pages` (src/pages/build.py) runs every
+# query against the warehouse after the nightly build and writes data/pages/<slug>.json; the
+# API serves those files and the UI renders them. No Claude calls: the answer sentence is a
+# template filled from the result rows.
+#
+# Fields
+#   group      section on /q and the home page (one of `groups` below)
+#   question   the page title, as people would ask it. No season in it: the page adds it.
+#   sql        one SELECT, run through the same guard as the agent (allowlisted tables, metric
+#              macros such as {{net_rating}} expanded from metrics.yaml). $season is the
+#              current season; $team is the tricode on a `for_each: team` page. Round in SQL.
+#              The first column is the row label; order rows best-first.
+#   lead       the column that ranks the rows (rows tied with row 1 on it are co-leaders)
+#   answer     one sentence, shown under the title and quoted by search/AI engines. It must
+#              stand alone: say the number, the season and the "through" date.
+#              Fields: {season} {through} {n} (row count), {r1.col} {r2.col} {r3.col} (rows 1-3),
+#              {by[Label].col} (row whose first column is Label), {team_name} on team pages.
+#   answer_tied  used instead when several rows tie on `lead`: {leaders} ("A, B and C") and
+#              {n_leaders}. Required for count stats, where ties are common.
+#   how        how the number is counted, in plain English
+#   caveat     what a careful reader should know (optional)
+#   columns    display labels for columns (optional; default: the name with spaces)
+#   ask        a follow-up question offered under the page; it opens in the composer
+#   chart      false: no chart, the table alone. A list of columns (label first): chart only
+#              those, e.g. [player, net_rating_off, net_rating_on] for an off-to-on dumbbell.
+#              Default: a chart picked from all the columns.
+#   for_each   `team`: one page per current team; {team} in the key is the lower-case tricode
+#
+# Rates and ratings come from metrics.yaml macros, never inline formulas. Plain counts of
+# events (wins, shots, rebounds) are written in the query.
+
+groups:
+  swings: Comebacks and blown leads
+  ratings: Possession-based ratings
+  lineups: Lineups and on/off
+  shots: Shots, rebounds and passes
+  team_on_off: On/off by team
+
+pages:
+
+  # ------------------------------------------------------------------ score swings
+  comebacks-from-15-down:
+    group: swings
+    question: Which NBA teams have come back from 15 or more points down to win most often?
+    lead: comeback_wins
+    sql: |
+      WITH g AS (
+        SELECT game_id, team,
+               max(greatest(opp_score_start - team_score_start,
+                            opp_score_end - team_score_end)) AS max_deficit
+        FROM team_possessions
+        WHERE season = '$season' AND season_type = 'Regular Season'
+        GROUP BY ALL)
+      SELECT t.full_name AS team,
+             count(*) FILTER (WHERE g.max_deficit >= 15 AND b.wl = 'W') AS comeback_wins,
+             count(*) FILTER (WHERE g.max_deficit >= 15) AS games_down_15,
+             count(*) AS games
+      FROM g JOIN team_box b USING (game_id, team) JOIN teams t USING (team)
+      GROUP BY ALL
+      ORDER BY comeback_wins DESC, games_down_15, team
+    answer: >-
+      Through {through}, the {r1.team} have won {r1.comeback_wins} games after trailing by 15
+      or more points, the most in the NBA in {season}. They have trailed by that much in
+      {r1.games_down_15} of their {r1.games} games.
+    answer_tied: >-
+      Through {through}, {leaders} are tied for the most wins after trailing by 15 or more
+      points in {season}, with {r1.comeback_wins} each.
+    how: >-
+      A comeback win is a game the team won after trailing by 15 or more points at any moment.
+      The deficit is read from the running score at the start and end of every possession.
+    caveat: >-
+      The score is only read between possessions, so a deficit that reached 15 only in the
+      middle of a free-throw trip is not seen.
+    columns: {comeback_wins: Comeback wins, games_down_15: Games down 15+}
+    ask: Which teams have come back from 15+ down in the first half to win most often this season?
+
+  blown-15-point-leads:
+    group: swings
+    question: Which NBA teams have blown the most 15-point leads?
+    lead: blown_leads
+    sql: |
+      WITH g AS (
+        SELECT game_id, team,
+               max(greatest(team_score_start - opp_score_start,
+                            team_score_end - opp_score_end)) AS max_lead
+        FROM team_possessions
+        WHERE season = '$season' AND season_type = 'Regular Season'
+        GROUP BY ALL)
+      SELECT t.full_name AS team,
+             count(*) FILTER (WHERE g.max_lead >= 15 AND b.wl = 'L') AS blown_leads,
+             count(*) FILTER (WHERE g.max_lead >= 15) AS games_up_15,
+             count(*) AS games
+      FROM g JOIN team_box b USING (game_id, team) JOIN teams t USING (team)
+      GROUP BY ALL
+      ORDER BY blown_leads DESC, games_up_15, team
+    answer: >-
+      Through {through}, the {r1.team} have lost {r1.blown_leads} games in which they led by
+      15 or more points, the most in the NBA in {season}. They have led by that much in
+      {r1.games_up_15} of their {r1.games} games.
+    answer_tied: >-
+      Through {through}, {leaders} are tied for the most losses after leading by 15 or more
+      points in {season}, with {r1.blown_leads} each.
+    how: >-
+      A blown lead is a game the team lost after leading by 15 or more points at any moment.
+      The lead is read from the running score at the start and end of every possession.
+    caveat: >-
+      The score is only read between possessions, so a lead that reached 15 only in the
+      middle of a free-throw trip is not seen.
+    columns: {blown_leads: Blown leads, games_up_15: Games up 15+}
+    ask: Which teams have blown the most 20-point leads this season?
+
+  biggest-comebacks:
+    group: swings
+    question: What is the biggest comeback win in the NBA this season?
+    lead: deficit
+    sql: |
+      WITH g AS (
+        SELECT game_id, team, opponent,
+               max(greatest(opp_score_start - team_score_start,
+                            opp_score_end - team_score_end)) AS deficit
+        FROM team_possessions
+        WHERE season = '$season' AND season_type = 'Regular Season'
+        GROUP BY ALL)
+      SELECT t.full_name AS team, o.full_name AS opponent,
+             strftime(b.game_date, '%b %-d, %Y') AS date, g.deficit,
+             b.pts || '-' || ob.pts AS final_score, g.game_id
+      FROM g
+      JOIN team_box b USING (game_id, team)
+      JOIN team_box ob ON ob.game_id = g.game_id AND ob.team = g.opponent
+      JOIN teams t ON t.team = g.team JOIN teams o ON o.team = g.opponent
+      WHERE b.wl = 'W'
+      ORDER BY g.deficit DESC, b.game_date, team
+      LIMIT 15
+    answer: >-
+      Through {through}, the biggest comeback of the {season} NBA season is {r1.deficit}
+      points: the {r1.team} trailed the {r1.opponent} by {r1.deficit} on {r1.date} and won
+      {r1.final_score}.
+    answer_tied: >-
+      Through {through}, the biggest comeback of the {season} NBA season is {r1.deficit}
+      points, done {n_leaders} times. The first was by the {r1.team}, who beat the
+      {r1.opponent} {r1.final_score} on {r1.date}.
+    how: >-
+      For every win, the largest deficit the winner faced at any moment, read from the running
+      score at the start and end of every possession. The 15 largest are listed.
+    caveat: >-
+      The score is only read between possessions, so a deficit can be understated by a point
+      or two when it peaked in the middle of a free-throw trip.
+    columns: {deficit: Largest deficit, final_score: Final, game_id: Box score}
+    chart: false
+    ask: What is the biggest comeback win in the NBA since 1996-97?
+
+  # ------------------------------------------------------------------ possession ratings
+  best-offensive-rating:
+    group: ratings
+    question: Which NBA team has the best offensive rating?
+    lead: offensive_rating
+    sql: |
+      SELECT t.full_name AS team, round({{offensive_rating}}, 1) AS offensive_rating,
+             round({{efg_pct}}, 1) AS efg_pct, round({{turnover_pct}}, 1) AS turnover_pct,
+             count(DISTINCT game_id) AS games
+      FROM team_possessions JOIN teams t USING (team)
+      WHERE season = '$season' AND season_type = 'Regular Season'
+      GROUP BY ALL ORDER BY offensive_rating DESC, team
+    answer: >-
+      Through {through}, the {r1.team} have the best offensive rating in the NBA in {season}:
+      {r1.offensive_rating} points per 100 possessions. The {r2.team} are second at
+      {r2.offensive_rating}.
+    how: >-
+      Points scored per 100 offensive possessions, with possessions counted one by one from
+      the play-by-play instead of estimated from box-score totals.
+    columns: {efg_pct: eFG%, turnover_pct: Turnover %}
+    ask: How has the best offensive rating in the league changed each season since 1996-97?
+
+  best-defensive-rating:
+    group: ratings
+    question: Which NBA team has the best defensive rating?
+    lead: defensive_rating
+    sql: |
+      SELECT t.full_name AS team, round({{defensive_rating}}, 1) AS defensive_rating,
+             round({{efg_pct:opponent}}, 1) AS opp_efg_pct,
+             round({{turnover_pct:opponent}}, 1) AS opp_turnover_pct,
+             count(DISTINCT game_id) AS games
+      FROM team_possessions JOIN teams t USING (team)
+      WHERE season = '$season' AND season_type = 'Regular Season'
+      GROUP BY ALL ORDER BY defensive_rating, team
+    answer: >-
+      Through {through}, the {r1.team} have the best defensive rating in the NBA in {season},
+      allowing {r1.defensive_rating} points per 100 possessions. The {r2.team} are second at
+      {r2.defensive_rating}.
+    how: >-
+      Points allowed per 100 defensive possessions (lower is better), with possessions counted
+      one by one from the play-by-play instead of estimated from box-score totals.
+    columns: {opp_efg_pct: Opp. eFG%, opp_turnover_pct: Opp. turnover %}
+    ask: Rank the five best defenses by defensive rating this season.
+
+  best-net-rating:
+    group: ratings
+    question: Which NBA team has the best net rating?
+    lead: net_rating
+    sql: |
+      SELECT t.full_name AS team, round({{net_rating}}, 1) AS net_rating,
+             round({{offensive_rating}}, 1) AS offensive_rating,
+             round({{defensive_rating}}, 1) AS defensive_rating,
+             count(DISTINCT game_id) AS games
+      FROM team_possessions JOIN teams t USING (team)
+      WHERE season = '$season' AND season_type = 'Regular Season'
+      GROUP BY ALL ORDER BY net_rating DESC, team
+    answer: >-
+      Through {through}, the {r1.team} have the best net rating in the NBA in {season},
+      outscoring opponents by {r1.net_rating} points per 100 possessions. The {r2.team} are
+      second at {r2.net_rating:+.1f}.
+    how: >-
+      Offensive rating minus defensive rating: points scored per 100 offensive possessions
+      minus points allowed per 100 defensive possessions, counted from the play-by-play.
+    ask: How does the best net rating this season rank among every team since 1996-97?
+
+  fastest-pace:
+    group: ratings
+    question: Which NBA team plays at the fastest pace?
+    lead: pace
+    sql: |
+      SELECT t.full_name AS team, round({{pace}}, 1) AS pace,
+             round({{avg_possession_seconds}}, 1) AS seconds_per_possession,
+             count(DISTINCT game_id) AS games
+      FROM team_possessions JOIN teams t USING (team)
+      WHERE season = '$season' AND season_type = 'Regular Season'
+      GROUP BY ALL ORDER BY pace DESC, team
+    answer: >-
+      Through {through}, the {r1.team} play at the fastest pace in the NBA in {season}:
+      {r1.pace} possessions per 48 minutes, with an average possession of
+      {r1.seconds_per_possession} seconds.
+    how: >-
+      Pace is the team's offensive possessions per 48 minutes. Seconds per possession is the
+      average length of its offensive possessions.
+    columns: {seconds_per_possession: Seconds per possession}
+    ask: What was the league-average pace in each regular season since 1996-97?
+
+  points-per-possession-after-turnovers:
+    group: ratings
+    question: Which NBA team scores the most after forcing a turnover?
+    lead: ppp_after_turnover
+    sql: |
+      SELECT t.full_name AS team, round({{ppp_after_turnover}}, 3) AS ppp_after_turnover,
+             count(*) FILTER (WHERE side = 'offense' AND start_reason = 'turnover')
+               AS possessions_after_turnover,
+             round({{turnover_pct:opponent}}, 1) AS opp_turnover_pct
+      FROM team_possessions JOIN teams t USING (team)
+      WHERE season = '$season' AND season_type = 'Regular Season'
+      GROUP BY ALL ORDER BY ppp_after_turnover DESC, team
+    answer: >-
+      Through {through}, the {r1.team} score the most after forcing a turnover in {season}:
+      {r1.ppp_after_turnover} points per possession on the {r1.possessions_after_turnover}
+      possessions that started with an opponent's turnover.
+    how: >-
+      Points per possession on possessions that begin right after the other team turns the
+      ball over. Box scores list "points off turnovers" but not how many chances produced them.
+    columns: {ppp_after_turnover: Points per possession, possessions_after_turnover: Possessions,
+              opp_turnover_pct: Opp. turnover %}
+    ask: Which team scored the most points per possession after turnovers in 2024-25?
+
+  scoring-by-how-possession-starts:
+    group: ratings
+    question: How much more do NBA teams score after a turnover than after a made basket?
+    sql: |
+      SELECT CASE start_reason WHEN 'turnover' THEN 'Turnover' WHEN 'def_rebound' THEN 'Defensive rebound'
+                               WHEN 'made_fg' THEN 'Made basket' WHEN 'made_ft' THEN 'Made free throw'
+                               WHEN 'period_start' THEN 'Start of period' ELSE 'Other' END
+               AS possession_starts_after,
+             round({{offensive_rating}}, 1) AS offensive_rating,
+             round({{avg_possession_seconds}}, 1) AS seconds_per_possession,
+             round(100.0 * count(*) FILTER (WHERE side = 'offense')
+                   / sum(count(*) FILTER (WHERE side = 'offense')) OVER (), 1) AS share_pct
+      FROM team_possessions
+      WHERE season = '$season' AND season_type = 'Regular Season'
+      GROUP BY ALL ORDER BY offensive_rating DESC
+    answer: >-
+      Through {through}, NBA teams in {season} score {by[Turnover].offensive_rating} points
+      per 100 possessions after a turnover and
+      {by[Made basket].offensive_rating} after a made basket. Possessions after a defensive
+      rebound produce {by[Defensive rebound].offensive_rating}.
+    how: >-
+      Every possession is tagged with how the team got the ball. The table gives the league's
+      points per 100 possessions, average possession length and share of all possessions for
+      each kind of start. "Other" is jump balls and loose-ball fouls.
+    columns: {possession_starts_after: Possession starts after, seconds_per_possession: Seconds per possession,
+              share_pct: Share of possessions %}
+    ask: In 2024-25, how long was the average possession after a made basket compared with after a defensive rebound?
+
+  second-chance-points:
+    group: ratings
+    question: Which NBA team scores the most second-chance points?
+    lead: second_chance_points_per_game
+    sql: |
+      SELECT t.full_name AS team,
+             round({{second_chance_points}}, 1) AS second_chance_points_per_game,
+             round({{oreb_pct}}, 1) AS oreb_pct,
+             round({{second_chance_3pm}}, 2) AS second_chance_threes_per_game
+      FROM team_possessions JOIN teams t USING (team)
+      WHERE season = '$season' AND season_type = 'Regular Season'
+      GROUP BY ALL ORDER BY second_chance_points_per_game DESC, team
+    answer: >-
+      Through {through}, the {r1.team} lead the NBA in second-chance points in {season} with
+      {r1.second_chance_points_per_game} per game, and rebound {r1.oreb_pct}% of their own
+      misses.
+    how: >-
+      Second-chance points are all points on possessions with at least one offensive rebound.
+      Offensive rebound % is the share of available rebounds on the offensive end that the
+      team gets.
+    columns: {second_chance_points_per_game: Second-chance points per game, oreb_pct: Offensive rebound %,
+              second_chance_threes_per_game: Second-chance threes per game}
+    ask: Which five defenses allow the most second-chance points per game this season?
+
+  fourth-quarter-net-rating:
+    group: ratings
+    question: Which NBA team is best in the fourth quarter?
+    lead: q4_net_rating
+    sql: |
+      WITH q4 AS (
+        SELECT team, {{net_rating}} AS net, {{offensive_rating}} AS ortg, {{defensive_rating}} AS drtg
+        FROM team_possessions
+        WHERE season = '$season' AND season_type = 'Regular Season' AND period = 4
+        GROUP BY ALL),
+      q13 AS (
+        SELECT team, {{net_rating}} AS net
+        FROM team_possessions
+        WHERE season = '$season' AND season_type = 'Regular Season' AND period <= 3
+        GROUP BY ALL)
+      SELECT t.full_name AS team, round(q4.net, 1) AS q4_net_rating,
+             round(q4.ortg, 1) AS q4_offensive_rating, round(q4.drtg, 1) AS q4_defensive_rating,
+             round(q13.net, 1) AS q1_q3_net_rating
+      FROM q4 JOIN q13 USING (team) JOIN teams t USING (team)
+      ORDER BY q4_net_rating DESC, team
+    answer: >-
+      Through {through}, the {r1.team} have the best fourth-quarter net rating in the NBA in
+      {season}: {r1.q4_net_rating:+.1f} points per 100 possessions, compared with
+      {r1.q1_q3_net_rating:+.1f} in the first three quarters.
+    how: >-
+      Net rating (points scored minus points allowed per 100 possessions) on fourth-quarter
+      possessions only, next to the same number for quarters one to three. Overtime is left out.
+    columns: {q4_net_rating: 4th-quarter net rating, q4_offensive_rating: 4th-quarter offense,
+              q4_defensive_rating: 4th-quarter defense, q1_q3_net_rating: Quarters 1-3 net rating}
+    ask: Which team has the best first-quarter net rating this season?
+
+  # ------------------------------------------------------------------ lineups and on/off
+  biggest-on-off-swings:
+    group: lineups
+    question: Which NBA players have the biggest on/off impact on their team?
+    lead: on_off_diff
+    sql: |
+      WITH roster AS (
+        SELECT team, player_id, any_value(player_name) AS player
+        FROM player_box
+        WHERE season = '$season' AND season_type = 'Regular Season' AND minutes > 0
+        GROUP BY ALL),
+      split AS (
+        SELECT r.player, r.team, list_contains(p.lineup, r.player_id) AS on_court,
+               {{net_rating}} AS net, {{possessions:total}} AS poss
+        FROM team_possessions p JOIN roster r USING (team)
+        WHERE p.season = '$season' AND p.season_type = 'Regular Season'
+        GROUP BY ALL)
+      SELECT a.player, a.team, round(a.net - b.net, 1) AS on_off_diff,
+             round(a.net, 1) AS net_rating_on, round(b.net, 1) AS net_rating_off,
+             a.poss AS possessions_on, b.poss AS possessions_off
+      FROM split a JOIN split b ON a.player = b.player AND a.team = b.team
+      WHERE a.on_court AND NOT b.on_court
+        AND a.poss >= 0.4 * (a.poss + b.poss) AND b.poss >= 0.2 * (a.poss + b.poss)
+      ORDER BY a.net - b.net DESC, player
+      LIMIT 25
+    answer: >-
+      Through {through}, {r1.player} ({r1.team}) has the biggest on/off swing in the NBA in
+      {season}: the team is {r1.on_off_diff:+.1f} points per 100 possessions better with
+      {r1.player} on the court ({r1.net_rating_on:+.1f}) than off it
+      ({r1.net_rating_off:+.1f}).
+    how: >-
+      The team's net rating on possessions with the player on the court, minus its net rating
+      on possessions without that player. Lineups come from the play-by-play, possession by possession.
+      Players must have been on the court for at least 40% of their team's offensive possessions
+      and off it for at least 20%.
+    caveat: >-
+      On/off numbers depend on who a player shares the court with and who the replacement is, and
+      they are noisy early in a season.
+    columns: {on_off_diff: On/off difference, net_rating_on: Net rating on, net_rating_off: Net rating off,
+              possessions_on: Possessions on, possessions_off: Possessions off}
+    chart: [player, net_rating_off, net_rating_on]
+    ask: How much does the Nuggets' offensive rating drop when Nikola Jokić sits this season?
+
+  best-five-man-lineups:
+    group: lineups
+    question: What is the best five-man lineup in the NBA?
+    lead: net_rating
+    sql: |
+      WITH l AS (
+        SELECT team, lineup, {{net_rating}} AS net, {{offensive_rating}} AS ortg,
+               {{defensive_rating}} AS drtg, {{possessions:total}} AS poss
+        FROM team_possessions
+        WHERE season = '$season' AND season_type = 'Regular Season'
+        GROUP BY ALL),
+      tot AS (
+        SELECT team, {{possessions:total}} AS poss
+        FROM team_possessions
+        WHERE season = '$season' AND season_type = 'Regular Season'
+        GROUP BY ALL),
+      n AS (
+        SELECT l.team, l.lineup, string_agg(p.player_name, ', ' ORDER BY p.player_name) AS players
+        FROM l JOIN tot USING (team), unnest(l.lineup) AS u(pid)
+        JOIN players p ON p.player_id = u.pid
+        WHERE l.poss >= 0.05 * tot.poss
+        GROUP BY ALL)
+      SELECT n.players AS lineup, l.team, round(l.net, 1) AS net_rating,
+             round(l.ortg, 1) AS offensive_rating, round(l.drtg, 1) AS defensive_rating,
+             l.poss AS possessions
+      FROM l JOIN n USING (team, lineup) JOIN tot USING (team)
+      WHERE l.poss >= 0.05 * tot.poss
+      ORDER BY l.net DESC, lineup
+      LIMIT 20
+    answer: >-
+      Through {through}, the best five-man lineup in the NBA in {season} is {r1.team}'s
+      {r1.lineup}: {r1.net_rating:+.1f} points per 100 possessions over {r1.possessions}
+      offensive possessions together.
+    how: >-
+      Net rating for each group of five players who have shared the court, from the lineups
+      recorded on every possession. A lineup must have played at least 5% of its team's
+      offensive possessions.
+    caveat: Lineup samples are small; these numbers move a lot from week to week.
+    ask: Which five-man lineup has played the most possessions together this season?
+
+  # ------------------------------------------------------------------ shots
+  threes-after-offensive-rebounds:
+    group: shots
+    question: Who has made the most three-pointers right after an offensive rebound?
+    lead: threes_made
+    sql: |
+      SELECT p.player_name AS player, arg_max(s.team, s.game_date) AS team,
+             count(*) FILTER (WHERE s.made) AS threes_made, count(*) AS threes_attempted,
+             round(100.0 * count(*) FILTER (WHERE s.made) / count(*), 1) AS pct
+      FROM shots s JOIN players p USING (player_id)
+      WHERE s.season = '$season' AND s.season_type = 'Regular Season'
+        AND s.shot_type = '3pt' AND s.shots_since_oreb = 0
+      GROUP BY ALL
+      ORDER BY threes_made DESC, threes_attempted, player
+      LIMIT 25
+    answer: >-
+      Through {through}, {r1.player} ({r1.team}) has made {r1.threes_made} three-pointers on
+      the first shot after an offensive rebound, the most in the NBA in {season}, on
+      {r1.threes_attempted} attempts.
+    answer_tied: >-
+      Through {through}, {leaders} are tied for the most three-pointers made on the first shot
+      after an offensive rebound in {season}, with {r1.threes_made} each.
+    how: >-
+      Three-point attempts that are the first shot after an offensive rebound in the same
+      possession, whoever got the rebound. The rebound link comes from the play-by-play.
+    columns: {threes_made: Threes made, threes_attempted: Attempts, pct: 3P%}
+    ask: Which offensive rebounder and three-point shooter combination has produced the most made threes this season?
+
+  offensive-rebounds-leading-to-threes:
+    group: shots
+    question: Whose offensive rebounds lead to the most three-pointers?
+    lead: threes_created
+    sql: |
+      SELECT p.player_name AS rebounder, arg_max(s.team, s.game_date) AS team,
+             count(*) FILTER (WHERE s.made) AS threes_created, count(*) AS three_attempts,
+             count(DISTINCT s.player_id) FILTER (WHERE s.made) AS shooters
+      FROM shots s JOIN players p ON p.player_id = s.oreb_player_id
+      WHERE s.season = '$season' AND s.season_type = 'Regular Season'
+        AND s.shot_type = '3pt' AND s.shots_since_oreb = 0 AND s.player_id <> s.oreb_player_id
+      GROUP BY ALL
+      ORDER BY threes_created DESC, three_attempts, rebounder
+      LIMIT 25
+    answer: >-
+      Through {through}, {r1.rebounder} ({r1.team}) has grabbed the offensive rebound before
+      {r1.threes_created} made three-pointers by teammates, the most in the NBA in {season}.
+    answer_tied: >-
+      Through {through}, {leaders} are tied for the most offensive rebounds leading straight
+      to a teammate's made three-pointer in {season}, with {r1.threes_created} each.
+    how: >-
+      Made three-pointers by a teammate that were the first shot after the player's offensive
+      rebound in the same possession. This is not an assist: the rebounder may not have
+      passed to the shooter.
+    columns: {threes_created: Teammate threes made, three_attempts: Teammate attempts, shooters: Different shooters}
+    ask: For the Celtics, who had the offensive rebound that led to the most three-pointers this season?
+
+  most-putbacks:
+    group: shots
+    question: Who scores the most on putbacks in the NBA?
+    lead: putbacks_made
+    sql: |
+      SELECT p.player_name AS player, arg_max(s.team, s.game_date) AS team,
+             count(*) FILTER (WHERE s.made) AS putbacks_made, count(*) AS putback_attempts,
+             sum(s.points) AS points
+      FROM shots s JOIN players p USING (player_id)
+      WHERE s.season = '$season' AND s.season_type = 'Regular Season'
+        AND s.shots_since_oreb = 0 AND s.oreb_player_id = s.player_id
+        AND s.seconds_since_oreb <= 3
+      GROUP BY ALL
+      ORDER BY putbacks_made DESC, putback_attempts, player
+      LIMIT 25
+    answer: >-
+      Through {through}, {r1.player} ({r1.team}) has made {r1.putbacks_made} putbacks, the
+      most in the NBA in {season}, on {r1.putback_attempts} attempts.
+    answer_tied: >-
+      Through {through}, {leaders} are tied for the most putbacks made in the NBA in
+      {season}, with {r1.putbacks_made} each.
+    how: >-
+      A putback here is a shot by the player who got the offensive rebound, taken within three
+      seconds of it and before anyone else shoots. Tip-ins count.
+    caveat: The three-second window is this site's definition; the NBA does not publish an official one.
+    columns: {putbacks_made: Putbacks made, putback_attempts: Attempts}
+    ask: Who has the most offensive rebounds this season?
+
+  top-assist-duos:
+    group: shots
+    question: Which NBA duo has connected for the most assisted baskets?
+    lead: assisted_baskets
+    sql: |
+      SELECT pa.player_name || ' to ' || sc.player_name AS duo,
+             arg_max(s.team, s.game_date) AS team, count(*) AS assisted_baskets,
+             count(*) FILTER (WHERE s.shot_type = '3pt') AS threes, sum(s.points) AS points
+      FROM shots s
+      JOIN players pa ON pa.player_id = s.assist_player_id
+      JOIN players sc ON sc.player_id = s.player_id
+      WHERE s.season = '$season' AND s.season_type = 'Regular Season' AND s.made
+      GROUP BY pa.player_name, sc.player_name, s.assist_player_id, s.player_id
+      ORDER BY assisted_baskets DESC, duo
+      LIMIT 25
+    answer: >-
+      Through {through}, the most frequent passer-to-scorer connection in the NBA in {season}
+      is {r1.duo} ({r1.team}): {r1.assisted_baskets} assisted baskets, {r1.threes} of them
+      three-pointers.
+    answer_tied: >-
+      Through {through}, {leaders} are tied as the most frequent passer-to-scorer connections
+      in the NBA in {season}, with {r1.assisted_baskets} assisted baskets each.
+    how: >-
+      Made field goals grouped by who assisted and who scored, in that direction: "A to B" is
+      A's assists on B's baskets only.
+    columns: {duo: Passer to scorer, assisted_baskets: Assisted baskets}
+    ask: Who has assisted the most three-pointers this season?
+
+  most-blocked-three-pointers:
+    group: shots
+    question: Who has blocked the most three-point shots in the NBA?
+    lead: threes_blocked
+    sql: |
+      SELECT p.player_name AS player, arg_max(s.opponent, s.game_date) AS team,
+             count(*) FILTER (WHERE s.shot_type = '3pt') AS threes_blocked,
+             count(*) AS total_blocks
+      FROM shots s JOIN players p ON p.player_id = s.block_player_id
+      WHERE s.season = '$season' AND s.season_type = 'Regular Season'
+      GROUP BY ALL
+      HAVING count(*) FILTER (WHERE s.shot_type = '3pt') > 0
+      ORDER BY threes_blocked DESC, total_blocks DESC, player
+      LIMIT 25
+    answer: >-
+      Through {through}, {r1.player} ({r1.team}) has blocked {r1.threes_blocked} three-point
+      attempts, the most in the NBA in {season}, out of {r1.total_blocks} blocks in all.
+    answer_tied: >-
+      Through {through}, {leaders} are tied for the most blocked three-point attempts in the
+      NBA in {season}, with {r1.threes_blocked} each.
+    how: >-
+      Blocked shots where the attempt was a three-pointer, from the shot-by-shot play-by-play.
+      Box scores count blocks but not what kind of shot was blocked.
+    columns: {threes_blocked: Threes blocked, total_blocks: All blocks}
+    ask: Which team has had the most three-point attempts blocked this season?
+
+  # ------------------------------------------------------------------ one page per team
+  on-off-{team}:
+    for_each: team
+    group: team_on_off
+    question: How do the {team_name} play with each player on and off the court?
+    lead: on_off_diff
+    sql: |
+      WITH roster AS (
+        SELECT player_id, any_value(player_name) AS player
+        FROM player_box
+        WHERE season = '$season' AND season_type = 'Regular Season' AND team = '$team'
+          AND minutes > 0
+        GROUP BY ALL),
+      split AS (
+        SELECT r.player, list_contains(p.lineup, r.player_id) AS on_court,
+               {{net_rating}} AS net, {{offensive_rating}} AS ortg, {{defensive_rating}} AS drtg,
+               {{possessions:total}} AS poss
+        FROM team_possessions p CROSS JOIN roster r
+        WHERE p.season = '$season' AND p.season_type = 'Regular Season' AND p.team = '$team'
+        GROUP BY ALL)
+      SELECT a.player, round(a.net - b.net, 1) AS on_off_diff,
+             round(a.net, 1) AS net_rating_on, round(b.net, 1) AS net_rating_off,
+             round(a.ortg - b.ortg, 1) AS offense_diff, round(a.drtg - b.drtg, 1) AS defense_diff,
+             a.poss AS possessions_on, b.poss AS possessions_off
+      FROM split a JOIN split b USING (player)
+      WHERE a.on_court AND NOT b.on_court
+        AND a.poss >= 0.25 * (a.poss + b.poss) AND b.poss >= 0.15 * (a.poss + b.poss)
+      ORDER BY a.net - b.net DESC, player
+    answer: >-
+      Through {through}, the {team_name} have been {r1.on_off_diff:+.1f} points per 100
+      possessions better with {r1.player} on the court ({r1.net_rating_on:+.1f}) than off it
+      ({r1.net_rating_off:+.1f}), the biggest on/off swing on the team in {season}.
+    how: >-
+      For each player, the team's net rating on possessions with that player on the court
+      minus its net rating without. Offense and defense differences are the same comparison for
+      points scored and points allowed per 100 possessions (for defense, negative is better).
+      Players must have been on the court for at least 25% of the team's offensive possessions
+      and off it for at least 15%.
+    caveat: >-
+      On/off numbers depend on who a player shares the court with and who the replacement is, and
+      they are noisy early in a season.
+    columns: {on_off_diff: On/off difference, net_rating_on: Net rating on, net_rating_off: Net rating off,
+              offense_diff: Offense on/off, defense_diff: Defense on/off,
+              possessions_on: Possessions on, possessions_off: Possessions off}
+    chart: [player, net_rating_off, net_rating_on]
+    ask: Which {team_name} five-man lineup has the best net rating this season?

@@ -199,6 +199,61 @@
   color: var(--ink);
 }
 
+/* ---------- answered daily (start screen) ---------- */
+
+.daily {
+  margin-top: 48px;
+}
+
+.dailySub {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 16px;
+}
+
+.daily a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.dailySub a {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+.daily a:hover {
+  color: var(--accent);
+}
+
+.dailyList {
+  list-style: none;
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  column-gap: 28px;
+  border-top: 1px solid var(--rule);
+}
+
+.dailyList li {
+  border-bottom: 1px solid var(--rule);
+  padding: 10px 0;
+  font-size: 16px;
+}
+
+.dailyTeams {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-family: var(--font-mono-stack);
+  font-size: 13.5px;
+}
+
+.dailyTeams span {
+  color: var(--muted);
+}
+
 /* ---------- the data (start screen) ---------- */
 
 .facts {

@@ -22,11 +22,17 @@ POST /api/ask/stream    same input; Server-Sent Events:
                           event: answer   {...answer JSON}
                           event: error    {"message"}
 POST /api/session/reset {session_id}
+
+GET  /api/pages         the question pages (/q/<slug> in the UI): every page's slug, question
+                        and answer sentence, plus all metric definitions. No code needed:
+                        these are the public, indexable pages, and reading one costs nothing.
+GET  /api/pages/{slug}  one page: answer, rows, SQL, definitions (built by src/pages/build.py)
 """
 from __future__ import annotations
 
 import json
 import queue
+import re
 import threading
 import time
 import uuid
@@ -46,6 +52,7 @@ from src.agent.guard import connect
 from src.api.access import Access, AccessDenied, LimitReached
 from src.etl.load import CURRENT_SEASON
 from src.metrics.registry import load_metrics
+from src.pages.build import PAGES_DIR
 
 app = FastAPI(title="NBA stats agent")
 _origins = ["http://localhost:3000", "http://127.0.0.1:3000"] + [
@@ -104,6 +111,28 @@ def health() -> dict:
 @app.get("/api/access")
 def access(name: str = Depends(who)) -> dict:
     return {"required": ACCESS.enabled, **ACCESS.status(name)}
+
+SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+
+def _page_file(name: str) -> dict:
+    try:
+        return json.loads((PAGES_DIR / f"{name}.json").read_text())
+    except (OSError, ValueError):
+        raise HTTPException(404, "no such page") from None
+
+
+@app.get("/api/pages")
+def pages_index() -> dict:
+    return _page_file("index")
+
+
+@app.get("/api/pages/{slug}")
+def page(slug: str) -> dict:
+    if slug == "index" or not SLUG_RE.fullmatch(slug):
+        raise HTTPException(404, "no such page")
+    return _page_file(slug)
+
 
 SESSION_TTL_S = 6 * 3600
 MAX_SESSIONS = 50

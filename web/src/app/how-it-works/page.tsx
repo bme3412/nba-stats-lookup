@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SITE_NAME } from "../site";
 import s from "./how.module.css";
 
 export const metadata: Metadata = {
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/how-it-works" },
   // Setting openGraph here replaces the root's, so name the shared card image again.
   openGraph: {
-    title: "How it works · Beyond the Box",
+    title: `How it works · ${SITE_NAME}`,
     url: "/how-it-works",
     images: { url: "/opengraph-image", width: 1200, height: 630 },
   },
@@ -20,7 +21,7 @@ export default function HowItWorks() {
       <header className={s.masthead}>
         <Link href="/" className={s.brand}>
           <span className={s.mark} aria-hidden="true" />
-          <span>Beyond the Box</span>
+          <span>{SITE_NAME}</span>
         </Link>
         <Link href="/" className={s.back}>
           <span aria-hidden="true">⌂</span> Home
@@ -89,6 +90,16 @@ export default function HowItWorks() {
               A set of 41 test questions with known answers is run against the agent: 41 of 41 pass.
             </li>
           </ul>
+        </section>
+
+        <section className={s.section}>
+          <h2>Questions answered daily</h2>
+          <p>
+            Some questions have their own page, recounted after every night of games with a fixed
+            query instead of a fresh one from Claude: comebacks from 15 down, on/off splits for every
+            team, the best five-man lineups, threes after offensive rebounds and more.{" "}
+            <Link href="/q">See all of them.</Link>
+          </p>
         </section>
 
         <section className={s.section}>
