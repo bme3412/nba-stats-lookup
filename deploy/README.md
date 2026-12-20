@@ -10,7 +10,7 @@ browser ──HTTPS──> caddy ──/api/*──> api (reads data/warehouse.d
 ```
 
 Access is by personal code (`ACCESS_CODES`), with 30 questions per code per day and 100 per day
-overall (`DAILY_LIMIT_*`). Every question is logged to `state/usage.jsonl`.
+overall (`DAILY_LIMIT_*`). Every question is logged to `state/usage.jsonl` (an `ask` line), and so is its outcome (an `answer` line: answer text, final SQL, status, seconds, token usage).
 
 ## 1. Create the server (Hetzner Cloud console)
 

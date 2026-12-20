@@ -6,9 +6,11 @@ Configured from the environment (see deploy/.env.example):
                          name "public" (an open link that cannot run up an unlimited bill).
   DAILY_LIMIT_PER_CODE   questions per code per day (default 30)
   DAILY_LIMIT_TOTAL      questions per day across all codes (default 100)
-  USAGE_LOG              JSON-lines log of questions asked (default data/state/usage.jsonl);
-                         today's counts are reloaded from it at startup, so a restart does not
-                         reset the caps.
+  USAGE_LOG              JSON-lines log (default data/state/usage.jsonl): one "ask" line when
+                         a question is counted, one "answer" line when the agent finishes
+                         (answer text, final SQL, status, seconds, token usage). Today's
+                         counts are reloaded from the "ask" lines at startup, so a restart
+                         does not reset the caps.
 
 A "day" is a calendar day in US Eastern time (when NBA games are played and the nightly
 update runs). Only questions are counted: browsing metadata and tag search is free.
@@ -143,3 +145,20 @@ class Access:
                                         "question": question[:300]}) + "\n")
             self._used[name] = self._used.get(name, 0) + 1
         return self.status(name)
+
+    def record(self, name: str, question: str, **fields) -> None:
+        """Log how a question ended (an "answer" line; never counted toward the caps).
+
+        Best effort: a failed write must not lose an answer the agent already produced.
+        """
+        if not self.log_path:
+            return
+        with self._lock:
+            entry = {"ts": round(self.clock(), 3), "day": self._today(), "name": name,
+                     "event": "answer", "question": question[:300], **fields}
+            try:
+                self.log_path.parent.mkdir(parents=True, exist_ok=True)
+                with self.log_path.open("a") as f:
+                    f.write(json.dumps(entry, default=str) + "\n")
+            except OSError:
+                pass

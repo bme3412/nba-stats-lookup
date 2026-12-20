@@ -76,6 +76,26 @@ def charge(name: str, question: str) -> None:
         raise HTTPException(429, str(e)) from None
 
 
+ANSWER_LOG_CHARS = 4000
+
+
+def log_answer(name: str, sid: str, question: str, started: float, ans=None,
+               error: str | None = None) -> None:
+    """Write the outcome of one question to the usage log (see Access.record)."""
+    fields: dict = {"session_id": sid, "seconds": round(time.time() - started, 1)}
+    if ans is None:
+        fields.update(status="error", error=(error or "")[:500])
+    else:
+        d = ans.to_dict()
+        status = ans.stop_reason if ans.stop_reason in ("refusal", "max_tokens") else (
+            "ok" if d["sql"] else "no_table")
+        fields.update(status=status, answer=d["answer"][:ANSWER_LOG_CHARS], sql=d["sql"],
+                      rows=len(d["rows"]), queries=len(d["all_queries"]),
+                      failed_queries=sum(1 for q in d["all_queries"] if q["error"]),
+                      usage=d["usage"])
+    ACCESS.record(name, question, **fields)
+
+
 @app.get("/api/health")
 def health() -> dict:
     return {"ok": True}
@@ -222,11 +242,14 @@ def entities(q: str = Query("", max_length=40),
 def ask(req: AskRequest, name: str = Depends(who)) -> dict:
     charge(name, req.question)
     sid, s = get_session(req.session_id)
+    started = time.time()
     with s.lock:
         try:
             ans = s.agent.ask(req.question.strip(), mentions=_mentions(req))
         except anthropic.APIError as e:
+            log_answer(name, sid, req.question, started, error=f"Claude API error: {e}")
             raise HTTPException(502, f"Claude API error: {e}") from None
+    log_answer(name, sid, req.question, started, ans)
     return {"session_id": sid, **ans.to_dict()}
 
 
@@ -243,6 +266,7 @@ def ask_stream(req: AskRequest, name: str = Depends(who)) -> StreamingResponse:
     charge(name, req.question)
     sid, s = get_session(req.session_id)
     q: queue.Queue = queue.Queue()
+    started = time.time()
 
     def work() -> None:
         with s.lock:
@@ -250,10 +274,13 @@ def ask_stream(req: AskRequest, name: str = Depends(who)) -> StreamingResponse:
                 ans = s.agent.ask(req.question.strip(), mentions=_mentions(req),
                                   on_event=lambda label: q.put(("step", {"label": label})))
                 q.put(("answer", {"session_id": sid, **ans.to_dict()}))
+                log_answer(name, sid, req.question, started, ans)
             except anthropic.APIError as e:
                 q.put(("error", {"message": f"Claude API error: {e}"}))
+                log_answer(name, sid, req.question, started, error=f"Claude API error: {e}")
             except Exception as e:  # surface anything else to the UI instead of hanging
                 q.put(("error", {"message": f"{type(e).__name__}: {e}"}))
+                log_answer(name, sid, req.question, started, error=f"{type(e).__name__}: {e}")
             finally:
                 q.put(None)
 

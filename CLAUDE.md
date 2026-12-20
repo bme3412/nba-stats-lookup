@@ -230,7 +230,8 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
 - Access (`src/api/access.py`): `ACCESS_CODES` (name:code pairs) gates every endpoint except
   `/api/health`; caps per code (`DAILY_LIMIT_PER_CODE`) and per day overall
   (`DAILY_LIMIT_TOTAL`, US Eastern days), counted before the agent runs; `USAGE_LOG` keeps the
-  counts across restarts. `ACCESS_OPEN=1`: no code, caps still on (counted as "public"); the
+  counts across restarts, and gets an `answer` line per question when the agent finishes (answer
+  text, final SQL, status, seconds, token usage; `server.log_answer`). `ACCESS_OPEN=1`: no code, caps still on (counted as "public"); the
   live server runs this way with both caps at 60. No codes and not open (local): no gate, no caps.
 - Data is built on the Mac (stats.nba.com may block cloud servers) and uploaded with
   `make deploy-data HOST=...` / `make publish HOST=...` (nightly + upload); the API restarts

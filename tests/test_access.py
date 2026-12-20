@@ -81,3 +81,41 @@ def test_api_requires_a_code_and_enforces_the_cap(tmp_path, monkeypatch):
     r = c.post("/api/ask/stream", json={"question": "anything"},
                headers={"x-access-code": "alice-code-1"})
     assert r.status_code == 429 and "questions for today" in r.json()["detail"]
+
+
+def test_answers_are_logged_and_not_counted(tmp_path, monkeypatch):
+    from src.agent.agent import Answer
+    from src.agent.tools import QueryRecord
+
+    class FakeAgent:
+        def ask(self, question, mentions=None, on_event=None):
+            if "boom" in question:
+                raise RuntimeError("broken")
+            rec = QueryRecord(sql_submitted="SELECT 1", sql="SELECT 1 LIMIT 200",
+                              columns=["n"], rows=[(1,)])
+            return Answer(question=question, text="One.", queries=[rec],
+                          stop_reason="end_turn", usage={"input_tokens": 10})
+
+    class FakeSession:
+        def __init__(self):
+            import threading
+            self.agent, self.lock = FakeAgent(), threading.Lock()
+
+    monkeypatch.setattr(server, "ACCESS", make(tmp_path, per_code=5, total=5))
+    monkeypatch.setattr(server, "get_session", lambda sid: ("sid1", FakeSession()))
+    c = TestClient(server.app)
+    h = {"x-access-code": "alice-code-1"}
+    assert c.post("/api/ask", json={"question": "how many?"}, headers=h).status_code == 200
+    assert "event: answer" in c.post("/api/ask/stream", json={"question": "again?"},
+                                     headers=h).text
+    assert "event: error" in c.post("/api/ask/stream", json={"question": "boom"},
+                                    headers=h).text
+    log = [json.loads(x) for x in (tmp_path / "usage.jsonl").read_text().splitlines()]
+    answers = [e for e in log if e["event"] == "answer"]
+    assert [e["status"] for e in answers] == ["ok", "ok", "error"]
+    assert answers[0]["answer"] == "One." and answers[0]["sql"] == "SELECT 1 LIMIT 200"
+    assert answers[0]["usage"] == {"input_tokens": 10} and answers[0]["session_id"] == "sid1"
+    assert "broken" in answers[2]["error"]
+    b = make(tmp_path, per_code=5, total=5)       # a restart counts only the "ask" lines
+    b._load_today()
+    assert b.status("alice")["used_today"] == 3
