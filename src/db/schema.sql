@@ -17,7 +17,31 @@ CREATE OR REPLACE TABLE players (
     player_id     BIGINT PRIMARY KEY,
     player_name   VARCHAR,
     first_season  VARCHAR,               -- first season in this warehouse, e.g. '2021-22'
-    last_season   VARCHAR
+    last_season   VARCHAR,
+    -- bio from CommonPlayerInfo (NULL for coaches and anyone without a box-score line)
+    birthdate     DATE,
+    height_in     INTEGER,               -- inches: 6-6 -> 78
+    weight_lb     INTEGER,
+    position      VARCHAR,               -- 'Guard', 'Forward-Center', ...
+    country       VARCHAR,
+    school        VARCHAR,
+    draft_year    INTEGER,               -- NULL = undrafted
+    draft_round   INTEGER,
+    draft_number  INTEGER                -- overall pick
+);
+
+-- One row per honor per player (PlayerAwards), NBA seasons 1996-97 on.
+CREATE OR REPLACE TABLE awards (
+    player_id       BIGINT NOT NULL,
+    season          VARCHAR NOT NULL,     -- '2024-25'
+    award           VARCHAR NOT NULL,     -- feed name: 'NBA Most Valuable Player', 'All-NBA', ...
+    kind            VARCHAR NOT NULL,     -- season_award, all_team, all_star, champion, monthly, weekly
+    all_team_number INTEGER,              -- 1/2/3 for All-NBA, All-Defensive, All-Rookie, Cup teams
+    team            VARCHAR,              -- tricode the player was with, when the feed names one
+    team_name       VARCHAR,              -- the feed's team name
+    conference      VARCHAR,              -- 'East'/'West' for monthly/weekly honors
+    month           DATE,                 -- monthly honors: first day of the month
+    week            DATE                  -- weekly honors: the week's Monday
 );
 
 CREATE OR REPLACE TABLE games (

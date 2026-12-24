@@ -25,6 +25,7 @@ import duckdb
 import pandas as pd
 import yaml
 
+from . import awards
 from . import nba_api_client as api
 from .download import CDN_SEASONS, HIST_SEASONS, ROOT, open_csv
 from .parse_possessions import norm_team, parse_game
@@ -455,15 +456,63 @@ def build_warehouse() -> None:
         cap = pd.DataFrame(columns=["PERSON_ID", "DISPLAY_FIRST_LAST"])
     con.register("cap", cap)
     con.execute(f"""
-        INSERT INTO players
+        INSERT INTO players (player_id, player_name, first_season, last_season)
         SELECT s.player_id,
                coalesce(any_value(cap.DISPLAY_FIRST_LAST), arg_max(s.pbp_name, s.season)),
                min(s.season), max(s.season)
         FROM {pq('players_seen')} s LEFT JOIN cap ON cap.PERSON_ID = s.player_id
         GROUP BY s.player_id
     """)
+    load_awards(con)
     con.close()
     tmp.replace(DB_PATH)
+
+
+def load_awards(con: duckdb.DuckDBPyConnection) -> None:
+    """Player bio columns and the awards table, from the per-player cache (src/etl/awards.py;
+    no network here: uncached players get NULLs / no awards)."""
+    ids, _ = awards.player_ids_from(con, CURRENT_SEASON)
+    info = awards.info_frame(ids)
+    con.register("info", info)
+    con.execute("""
+        UPDATE players p SET birthdate = i.birthdate, height_in = i.height_in,
+               weight_lb = i.weight_lb, position = i.position, country = i.country,
+               school = i.school, draft_year = i.draft_year, draft_round = i.draft_round,
+               draft_number = i.draft_number
+        FROM info i WHERE i.player_id = p.player_id""")
+    aw = awards.awards_frame(ids)
+    con.register("aw", aw)
+    # team: one of the teams the player has box-score lines for that season, matched on the
+    # feed's team name: full name, then nickname ("LA Clippers" -> LAC), then city
+    # ("Charlotte Bobcats" -> CHA, whose teams row carries today's name), then the player's
+    # only team. NULL when the feed names none or nothing matches.
+    con.execute("""
+        INSERT INTO awards
+        WITH cand AS (
+          SELECT DISTINCT b.player_id, b.season, b.team, t.full_name, t.nickname, t.city
+          FROM player_box b JOIN teams t USING (team)),
+        n AS (SELECT player_id, season, count(*) n FROM cand GROUP BY ALL)
+        SELECT a.player_id, a.season, a.award, a.kind, a.all_team_number,
+               CASE WHEN a.team_name IS NOT NULL THEN coalesce(
+                 (SELECT min(c.team) FROM cand c WHERE c.player_id = a.player_id
+                    AND c.season = a.season AND c.full_name = a.team_name),
+                 (SELECT min(c.team) FROM cand c WHERE c.player_id = a.player_id
+                    AND c.season = a.season
+                    AND c.nickname = regexp_extract(a.team_name, '(\\S+)$', 1)),
+                 (SELECT min(c.team) FROM cand c WHERE c.player_id = a.player_id
+                    AND c.season = a.season AND starts_with(a.team_name, c.city || ' ')),
+                 (SELECT min(c.team) FROM cand c JOIN n USING (player_id, season)
+                  WHERE c.player_id = a.player_id AND c.season = a.season AND n.n = 1
+                    AND a.team_name NOT IN ('USA'))) END,
+               a.team_name, a.conference, a.month, a.week
+        FROM aw a
+        -- a weekly/monthly honor needs games that season (the feed has Robert Parish, retired
+        -- in 1997, as a 1998-99 Player of the Week)
+        WHERE a.kind NOT IN ('weekly', 'monthly')
+           OR EXISTS (SELECT 1 FROM n WHERE n.player_id = a.player_id AND n.season = a.season)
+        ORDER BY a.season, a.award, a.all_team_number, a.player_id""")
+    con.unregister("info"); con.unregister("aw")
+    print(f"  awards: {len(aw)} rows; bio for {len(info)} of {len(ids)} players")
 
 
 # ---------------------------------------------------------------- validation

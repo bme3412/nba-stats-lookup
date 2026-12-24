@@ -57,6 +57,10 @@ export default function HowItWorks() {
             <li>
               <strong>Official box scores</strong> for every team and player in every game.
             </li>
+            <li>
+              <strong>Awards</strong> (MVP, All-NBA, All-Defensive, All-Star, players of the week and month,
+              champions) and each player&apos;s birthdate, height and draft pick.
+            </li>
           </ul>
         </section>
 
@@ -109,7 +113,10 @@ export default function HowItWorks() {
               Possessions are counted from play-by-play, not estimated from box totals, so ratings can
               differ slightly from other sites.
             </li>
-            <li>No data before 1996-97, and nothing outside the game itself (salaries, contracts, injuries).</li>
+            <li>
+              No data before 1996-97, and nothing outside the game itself (salaries, contracts, injuries,
+              award voting).
+            </li>
             <li>
               Before 2020-21 the feed has no fast-break or second-chance tags on shots, and scores inside a
               single possession (mid free-throw trip) are not stored.

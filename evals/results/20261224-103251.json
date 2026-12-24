@@ -1,0 +1,580 @@
+{
+  "summary": {
+    "run_at": "2026-12-24T10:32:51",
+    "model": "claude-opus-5-5",
+    "passed": 6,
+    "total": 6,
+    "pass_rate": 100.0,
+    "by_category": {
+      "awards": "5/5",
+      "decline": "1/1"
+    },
+    "tokens": {
+      "input_tokens": 52,
+      "cache_read_input_tokens": 123666,
+      "cache_creation_input_tokens": 83374,
+      "output_tokens": 4089
+    },
+    "median_seconds": 7.7
+  },
+  "results": [
+    {
+      "id": "award_youngest_all_nba",
+      "category": "awards",
+      "question": "Which 20 year old made an all-nba team",
+      "reference": {
+        "columns": [
+          "player_name",
+          "season",
+          "all_team_number"
+        ],
+        "rows": [
+          [
+            "Kobe Bryant",
+            "1998-99",
+            3
+          ],
+          [
+            "LeBron James",
+            "2004-05",
+            2
+          ],
+          [
+            "Luka Dončić",
+            "2019-20",
+            1
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'player_name': 'player', 'season': 'season'}",
+      "answer": "Three players have made an All-NBA team at age 20: Kobe Bryant (Third Team, 1998-99 Lakers), LeBron James (Second Team, 2004-05 Cavaliers) and Luka Dončić (First Team, 2019-20 Mavericks). No one younger than 20 has made one.\n\nAges are as of February 1 of each season's final year, the standard convention. The awards data only goes back to 1996-97, so earlier seasons aren't checked.",
+      "columns": [
+        "player",
+        "season",
+        "all_nba_team",
+        "team",
+        "birthdate",
+        "age"
+      ],
+      "rows": [
+        [
+          "Kobe Bryant",
+          "1998-99",
+          3,
+          "LAL",
+          "1978-08-23",
+          20
+        ],
+        [
+          "LeBron James",
+          "2004-05",
+          2,
+          "CLE",
+          "1984-12-30",
+          20
+        ],
+        [
+          "Luka Dončić",
+          "2019-20",
+          1,
+          "DAL",
+          "1999-02-28",
+          20
+        ]
+      ],
+      "sql": "SELECT\n  p.player_name AS player,\n  a.season,\n  a.all_team_number AS all_nba_team,\n  a.team,\n  p.birthdate,\n  EXTRACT(YEAR FROM AGE(MAKE_DATE(CAST(LEFT(a.season, 4) AS INT) + 1, 2, 1), p.birthdate)) AS age\nFROM awards AS a\nJOIN players AS p\n  USING (player_id)\nWHERE\n  a.award = 'All-NBA'\n  AND EXTRACT(YEAR FROM AGE(MAKE_DATE(CAST(LEFT(a.season, 4) AS INT) + 1, 2, 1), p.birthdate)) <= 20\nORDER BY\n  a.season\nLIMIT 200",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 759,
+        "cache_read_input_tokens": 30564,
+        "cache_creation_input_tokens": 14734
+      },
+      "seconds": 9.9
+    },
+    {
+      "id": "award_mvps_2010s",
+      "category": "awards",
+      "question": "List every MVP from 2010-11 through 2019-20.",
+      "reference": {
+        "columns": [
+          "season",
+          "player_name"
+        ],
+        "rows": [
+          [
+            "2010-11",
+            "Derrick Rose"
+          ],
+          [
+            "2011-12",
+            "LeBron James"
+          ],
+          [
+            "2012-13",
+            "LeBron James"
+          ],
+          [
+            "2013-14",
+            "Kevin Durant"
+          ],
+          [
+            "2014-15",
+            "Stephen Curry"
+          ],
+          [
+            "2015-16",
+            "Stephen Curry"
+          ],
+          [
+            "2016-17",
+            "Russell Westbrook"
+          ],
+          [
+            "2017-18",
+            "James Harden"
+          ],
+          [
+            "2018-19",
+            "Giannis Antetokounmpo"
+          ],
+          [
+            "2019-20",
+            "Giannis Antetokounmpo"
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'season': 'season', 'player_name': 'player'}",
+      "answer": "Ten MVPs were given out from 2010-11 through 2019-20, and they went to seven different players:\n\n- **2010-11:** Derrick Rose (Chicago)\n- **2011-12 and 2012-13:** LeBron James (Miami)\n- **2013-14:** Kevin Durant (Oklahoma City)\n- **2014-15 and 2015-16:** Stephen Curry (Golden State)\n- **2016-17:** Russell Westbrook (Oklahoma City)\n- **2017-18:** James Harden (Houston)\n- **2018-19 and 2019-20:** Giannis Antetokounmpo (Milwaukee)\n\nLeBron, Curry and Giannis each won it twice in a row. These come from the warehouse's list of awards, which doesn't include vote shares.",
+      "columns": [
+        "season",
+        "player",
+        "team"
+      ],
+      "rows": [
+        [
+          "2010-11",
+          "Derrick Rose",
+          "CHI"
+        ],
+        [
+          "2011-12",
+          "LeBron James",
+          "MIA"
+        ],
+        [
+          "2012-13",
+          "LeBron James",
+          "MIA"
+        ],
+        [
+          "2013-14",
+          "Kevin Durant",
+          "OKC"
+        ],
+        [
+          "2014-15",
+          "Stephen Curry",
+          "GSW"
+        ],
+        [
+          "2015-16",
+          "Stephen Curry",
+          "GSW"
+        ],
+        [
+          "2016-17",
+          "Russell Westbrook",
+          "OKC"
+        ],
+        [
+          "2017-18",
+          "James Harden",
+          "HOU"
+        ],
+        [
+          "2018-19",
+          "Giannis Antetokounmpo",
+          "MIL"
+        ],
+        [
+          "2019-20",
+          "Giannis Antetokounmpo",
+          "MIL"
+        ]
+      ],
+      "sql": "SELECT\n  a.season,\n  p.player_name AS player,\n  a.team\nFROM awards AS a\nJOIN players AS p\n  USING (player_id)\nWHERE\n  a.award = 'NBA Most Valuable Player' AND a.season BETWEEN '2010-11' AND '2019-20'\nORDER BY\n  a.season\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 517,
+        "cache_read_input_tokens": 16296,
+        "cache_creation_input_tokens": 14040
+      },
+      "seconds": 7.7
+    },
+    {
+      "id": "award_jokic_all_nba_first",
+      "category": "awards",
+      "question": "How many times has Nikola Jokić made All-NBA First Team?",
+      "reference": {
+        "columns": [
+          "first_teams"
+        ],
+        "rows": [
+          [
+            6
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "all values found",
+      "answer": "Nikola Jokić has made the All-NBA First Team **6 times**: 2018-19, 2020-21, 2021-22, 2023-24, 2024-25 and 2025-26, all with Denver. He also made the Second Team twice (2019-20 and 2022-23), so he has 8 All-NBA selections in total. That covers every season through 2025-26. The 2026-27 teams haven't been announced yet because the season is still being played.",
+      "columns": [
+        "season",
+        "player_name",
+        "team",
+        "all_nba_team"
+      ],
+      "rows": [
+        [
+          "2018-19",
+          "Nikola Jokić",
+          "DEN",
+          1
+        ],
+        [
+          "2019-20",
+          "Nikola Jokić",
+          "DEN",
+          2
+        ],
+        [
+          "2020-21",
+          "Nikola Jokić",
+          "DEN",
+          1
+        ],
+        [
+          "2021-22",
+          "Nikola Jokić",
+          "DEN",
+          1
+        ],
+        [
+          "2022-23",
+          "Nikola Jokić",
+          "DEN",
+          2
+        ],
+        [
+          "2023-24",
+          "Nikola Jokić",
+          "DEN",
+          1
+        ],
+        [
+          "2024-25",
+          "Nikola Jokić",
+          "DEN",
+          1
+        ],
+        [
+          "2025-26",
+          "Nikola Jokić",
+          "DEN",
+          1
+        ]
+      ],
+      "sql": "SELECT\n  a.season,\n  p.player_name,\n  a.team,\n  a.all_team_number AS all_nba_team\nFROM awards AS a\nJOIN players AS p\n  USING (player_id)\nWHERE\n  STRIP_ACCENTS(p.player_name) ILIKE '%Nikola Jokic%' AND a.award = 'All-NBA'\nORDER BY\n  a.season\nLIMIT 200",
+      "notes": [
+        "The answer query has no season or date filter, so it covers every season in the warehouse."
+      ],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 423,
+        "cache_read_input_tokens": 16302,
+        "cache_creation_input_tokens": 14099
+      },
+      "seconds": 5.8
+    },
+    {
+      "id": "award_most_all_def",
+      "category": "awards",
+      "question": "Who has made the most All-Defensive teams since 1996-97?",
+      "reference": {
+        "columns": [
+          "player_name",
+          "teams"
+        ],
+        "rows": [
+          [
+            "Tim Duncan",
+            15
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'player_name': 'player', 'teams': 'all_defensive_selections'}",
+      "answer": "Tim Duncan has made the most All-Defensive teams since 1996-97, with **15 selections** (8 First Team, 7 Second Team) from 1997-98 to 2014-15. Kobe Bryant and Kevin Garnett are next with 12 each, and both were First Team 9 times. After them, Rudy Gobert, Chris Paul, Draymond Green and Jason Kidd have 9 each.\n\nThese totals only count seasons from 1996-97 on, because earlier awards aren't in the data. That makes careers that started earlier look shorter: Gary Payton, for example, shows only his 6 selections from 1996-97 onward.",
+      "columns": [
+        "player",
+        "all_defensive_selections",
+        "first_team",
+        "second_team",
+        "first_selection",
+        "last_selection"
+      ],
+      "rows": [
+        [
+          "Tim Duncan",
+          15,
+          8,
+          7,
+          "1997-98",
+          "2014-15"
+        ],
+        [
+          "Kobe Bryant",
+          12,
+          9,
+          3,
+          "1999-00",
+          "2011-12"
+        ],
+        [
+          "Kevin Garnett",
+          12,
+          9,
+          3,
+          "1999-00",
+          "2011-12"
+        ],
+        [
+          "Rudy Gobert",
+          9,
+          8,
+          1,
+          "2016-17",
+          "2025-26"
+        ],
+        [
+          "Chris Paul",
+          9,
+          7,
+          2,
+          "2007-08",
+          "2016-17"
+        ],
+        [
+          "Draymond Green",
+          9,
+          5,
+          4,
+          "2014-15",
+          "2024-25"
+        ],
+        [
+          "Jason Kidd",
+          9,
+          4,
+          5,
+          "1998-99",
+          "2006-07"
+        ],
+        [
+          "Bruce Bowen",
+          8,
+          5,
+          3,
+          "2000-01",
+          "2007-08"
+        ],
+        [
+          "Kawhi Leonard",
+          7,
+          3,
+          4,
+          "2013-14",
+          "2020-21"
+        ],
+        [
+          "Gary Payton",
+          6,
+          6,
+          0,
+          "1996-97",
+          "2001-02"
+        ]
+      ],
+      "sql": "SELECT\n  p.player_name AS player,\n  COUNT(*) AS all_defensive_selections,\n  SUM(CASE WHEN a.all_team_number = 1 THEN 1 ELSE 0 END) AS first_team,\n  SUM(CASE WHEN a.all_team_number = 2 THEN 1 ELSE 0 END) AS second_team,\n  MIN(a.season) AS first_selection,\n  MAX(a.season) AS last_selection\nFROM awards AS a\nJOIN players AS p\n  USING (player_id)\nWHERE\n  a.award = 'All-Defensive Team'\nGROUP BY\n  p.player_name\nORDER BY\n  all_defensive_selections DESC,\n  first_team DESC\nLIMIT 10",
+      "notes": [
+        "The answer query has no season or date filter, so it covers every season in the warehouse."
+      ],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 596,
+        "cache_read_input_tokens": 16300,
+        "cache_creation_input_tokens": 14328
+      },
+      "seconds": 7.1
+    },
+    {
+      "id": "award_dpoy_team_drtg",
+      "category": "awards",
+      "question": "What was the defensive rating of each Defensive Player of the Year's team from 2021-22 through 2025-26?",
+      "reference": {
+        "columns": [
+          "season",
+          "team",
+          "drtg"
+        ],
+        "rows": [
+          [
+            "2021-22",
+            "BOS",
+            107.32899022801303
+          ],
+          [
+            "2022-23",
+            "MEM",
+            112.07355431889668
+          ],
+          [
+            "2023-24",
+            "MIN",
+            109.61224745890325
+          ],
+          [
+            "2024-25",
+            "CLE",
+            112.60843005497863
+          ],
+          [
+            "2025-26",
+            "SAS",
+            111.34786314379642
+          ]
+        ]
+      },
+      "passed": true,
+      "why": "matched {'season': 'season', 'team': 'team', 'drtg': 'team_def_rating'}",
+      "answer": "All five Defensive Player of the Year teams had a top-eight defense. Two of them, Marcus Smart's 2021-22 Celtics and Rudy Gobert's 2023-24 Timberwolves, had the league's best defensive rating:\n\n- **2021-22, Marcus Smart (BOS):** 107.3 points allowed per 100 possessions, 1st in the league.\n- **2022-23, Jaren Jackson Jr. (MEM):** 112.1, 3rd.\n- **2023-24, Rudy Gobert (MIN):** 109.6, 1st.\n- **2024-25, Evan Mobley (CLE):** 112.6, 8th, the lowest rank of the group.\n- **2025-26, Victor Wembanyama (SAS):** 111.3, 3rd.\n\nThese are full-season team numbers, not just the minutes each winner was on the court. I used regular-season games only, since the question didn't name a season type. Each team-season covers about 8,000 defensive possessions. Possessions are counted from play-by-play rather than estimated from the box score, so the ratings may differ slightly from other sites.",
+      "columns": [
+        "season",
+        "dpoy",
+        "team",
+        "team_def_rating",
+        "league_rank_of_30",
+        "defensive_possessions"
+      ],
+      "rows": [
+        [
+          "2021-22",
+          "Marcus Smart",
+          "BOS",
+          107.3,
+          1,
+          7982
+        ],
+        [
+          "2022-23",
+          "Jaren Jackson Jr.",
+          "MEM",
+          112.1,
+          3,
+          8266
+        ],
+        [
+          "2023-24",
+          "Rudy Gobert",
+          "MIN",
+          109.6,
+          1,
+          7969
+        ],
+        [
+          "2024-25",
+          "Evan Mobley",
+          "CLE",
+          112.6,
+          8,
+          8185
+        ],
+        [
+          "2025-26",
+          "Victor Wembanyama",
+          "SAS",
+          111.3,
+          3,
+          8213
+        ]
+      ],
+      "sql": "WITH d AS (\n  SELECT\n    a.season,\n    a.player_id,\n    p.player_name,\n    a.team\n  FROM awards AS a\n  JOIN players AS p\n    USING (player_id)\n  WHERE\n    a.award = 'NBA Defensive Player of the Year'\n    AND a.season BETWEEN '2021-22' AND '2025-26'\n), r AS (\n  SELECT\n    season,\n    team,\n    (\n      100.0 * SUM(points) FILTER(WHERE\n        side = 'defense') / NULLIF(COUNT(*) FILTER(WHERE\n        side = 'defense'), 0)\n    ) AS drtg,\n    (\n      COUNT(*) FILTER(WHERE\n        side = 'defense')\n    ) AS def_poss\n  FROM team_possessions\n  WHERE\n    season BETWEEN '2021-22' AND '2025-26' AND season_type = 'Regular Season'\n  GROUP BY\n    season,\n    team\n), rk AS (\n  SELECT\n    *,\n    RANK() OVER (PARTITION BY season ORDER BY drtg) AS drtg_rank\n  FROM r\n)\nSELECT\n  d.season,\n  d.player_name AS dpoy,\n  d.team,\n  ROUND(rk.drtg, 1) AS team_def_rating,\n  rk.drtg_rank AS league_rank_of_30,\n  rk.def_poss AS defensive_possessions\nFROM d\nLEFT JOIN rk\n  ON rk.season = d.season AND rk.team = d.team\nORDER BY\n  d.season\nLIMIT 200",
+      "notes": [],
+      "queries": 2,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 1465,
+        "cache_read_input_tokens": 30736,
+        "cache_creation_input_tokens": 15154
+      },
+      "seconds": 14.4
+    },
+    {
+      "id": "decline_mvp_votes",
+      "category": "decline",
+      "question": "Who finished second in MVP voting in 2022-23?",
+      "reference": null,
+      "passed": true,
+      "why": "answer says the data can't answer this",
+      "answer": "I can't say who finished second. The warehouse lists only award winners, with no vote totals, vote shares or finalists, so the runner-up isn't in the data. The winner is: Joel Embiid of the 76ers (PHI) was the 2022-23 NBA MVP.",
+      "columns": [
+        "season",
+        "player_name",
+        "team"
+      ],
+      "rows": [
+        [
+          "2022-23",
+          "Joel Embiid",
+          "PHI"
+        ]
+      ],
+      "sql": "SELECT\n  a.season,\n  p.player_name,\n  a.team\nFROM awards AS a\nJOIN players AS p\n  USING (player_id)\nWHERE\n  a.award = 'NBA Most Valuable Player' AND a.season = '2022-23'\nLIMIT 200",
+      "notes": [],
+      "queries": 1,
+      "rejected": 0,
+      "sources": 0,
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 329,
+        "cache_read_input_tokens": 13468,
+        "cache_creation_input_tokens": 11019
+      },
+      "seconds": 5.3
+    }
+  ]
+}

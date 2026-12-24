@@ -119,6 +119,19 @@ Full rules: the docstring of `src/etl/parse_possessions.py`. Keep it and this se
   `team_box` for every team-game (`player_box_team_mismatches` in build_stats.json, expected
   empty): all stats must match exactly except turnovers, where the team total also includes
   team turnovers, so players <= team.
+- **Awards and bio:** `src/etl/awards.py` fetches PlayerAwards and CommonPlayerInfo per player
+  (every player_id in `player_box`; coaches have no CommonPlayerInfo), cached to
+  `data/raw/nba_api/players/{awards,info}/<player_id>.json.gz`; first fill about 2 hours. The
+  `awards` table keeps NBA seasons 1996-97 on (earlier awards would be known only for players
+  who also played later), drops Olympic medals (bare-year seasons) and the feed's duplicate
+  rows. `kind` = season_award / all_team / all_star / champion / monthly / weekly;
+  `all_team_number` = First/Second/Third Team. `team` is matched to a team the player has a
+  box-score line for that season (by full name, then nickname, then the only team), else NULL:
+  All-Star rows have none, and the feed credits a few weekly honors to a team the player never
+  played for (Harden's 2020-21 Nets weeks as "Milwaukee Bucks"). `players` gains birthdate,
+  height_in, weight_lb, position, country, school, draft_year/round/number. Season age = age
+  on February 1 of the season's end year. The nightly job fetches new players and refetches
+  current players' awards when their cache is older than 7 days. No vote shares or finalists.
 - **Raw file format:** nba_data files are kept as the published `.tar.xz` (read with
   `download.open_csv`); nba_api responses are cached as `.json.gz`. Never extract them in place.
 
@@ -175,7 +188,7 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
   (`fallbacks: "default"`) and prompt caching are on. Up to 12 tool rounds.
 - Guardrails: read-only DuckDB with external access off and settings locked; sqlglot allows
   only a single SELECT/WITH/UNION over the allowlisted tables (possessions, team_possessions,
-  games, teams, players, team_box, player_box, shots), with no table functions or file paths; automatic
+  games, teams, players, team_box, player_box, shots, awards), with no table functions or file paths; automatic
   LIMIT 200; 20-second timeout via `interrupt()`.
 - Metric macros in run_sql (`{{offensive_rating}}`, `{{points:opponent:per_game}}`, ...) expand to
   metrics.yaml SQL verbatim. The answer lists the definitions and caveats of the macros its
@@ -197,7 +210,7 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
   possessions/team_possessions (those numbers are not on a box score).
 
 ## Evals (Phase 4)
-- `evals/cases.yaml` (41 cases; readable copy `evals/cases.md`), `evals/grade.py` (compares the
+- `evals/cases.yaml` (47 cases; readable copy `evals/cases.md`), `evals/grade.py` (compares the
   agent's final table / text to the re-run reference query), `evals/run.py` (`make evals`,
   `ONLY="id id"` for a subset; one agent run per case, costs API calls). Results go to
   `evals/results/<timestamp>.json`.
@@ -274,7 +287,7 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
 ## Layout
 - `src/etl/`: `download.py` (nba_data bulk), `nba_api_client.py` (cached/paced nba_api),
   `parse_possessions.py` (the possession state machine), `load.py` (Parquet + warehouse +
-  validation), `nightly.py`
+  validation), `awards.py` (awards + player bio), `nightly.py`
 - `overrides/<game_id>.yaml`: `note:` plus `actions:` ops (`delete`, `set`, `insert_after`) keyed
   by feed `actionNumber`; applied in `load.apply_overrides`
 - `src/pages/build.py` + `pages.yaml`: the question pages (`/q/<slug>`)
@@ -290,6 +303,7 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
 - `make etl`: download (if missing) and build all seasons. The warehouse is built into a new
   file and swapped in, so a running API does not block it; restart the API afterwards.
 - `make nightly`: pull new current-season games and rebuild 2026-27
+- `make awards`: fill the awards/bio cache for every player (then rebuild the warehouse)
 - `make pages`: rebuild the question pages into `data/pages/`
 - `make api` + `make web`: run the backend and the UI (http://localhost:3000)
 - `make ask Q="..."` (or `make ask` for interactive; follow-ups keep context)

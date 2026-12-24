@@ -245,7 +245,7 @@ def test_entity_search(tmp_path):
                 "('DEN',1,'Denver Nuggets','Denver','Nuggets','DEN','2021-22','2026-27',true),"
                 "('BOS',2,'Boston Celtics','Boston','Celtics','BOS','2021-22','2026-27',true),"
                 "('SEA',3,'Seattle SuperSonics','Seattle','SuperSonics','OKC','1996-97','2007-08',false)")
-    con.execute("INSERT INTO players VALUES (203999,'Nikola Jokić','2021-22','2026-27'),"
+    con.execute("INSERT INTO players (player_id, player_name, first_season, last_season) VALUES (203999,'Nikola Jokić','2021-22','2026-27'),"
                 "(1,'Nikola Vučević','2021-22','2026-27'),(2,'Old Jokic','2021-22','2022-23')")
     names = [e["name"] for e in search_entities(con, "jokic", "player")]
     assert names == ["Nikola Jokić", "Old Jokic"]          # accents ignored, current first

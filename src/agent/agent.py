@@ -48,6 +48,7 @@ with a player on the floor) come from team_possessions with list_contains(lineup
 take ids from players or player_box. Match names with ILIKE and strip_accents (Jokić is stored \
 with the accent). For "per game" player numbers, average over the player's games and show \
 games played; for leaders, say how many games the leader has played.
+- Awards (MVP, All-NBA, All-Defensive, All-Rookie, All-Star, champions, players of the week/month) come from awards, 1996-97 on; match award names exactly from award_names in get_schema, and use all_team_number for First/Second/Third Team. Ages, height and draft position come from players. Award vote shares and anything before 1996-97 are not available: say so instead of guessing.
 - Shot locations: when the question is about where shots come from or shooting by location or \
 zone, also run a query with purpose 'shot_chart' returning one row per shot: x_legacy AS x, \
 y_legacy AS y, made, and, when comparing players or teams, a series column (their names, up to \

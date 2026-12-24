@@ -1,0 +1,10 @@
+# Fixes to the PlayerAwards feed, applied in src/etl/awards.py (awards_frame). Raw cache files
+# under data/raw/ are never edited. Each fix: the row to match (player_id, season, award) and
+# the field to set, with a note.
+fixes:
+  - match: {player_id: 201173, season: "2006-07", award: All-Rookie Team}
+    set: {player_id: 200766}
+    note: >-
+      The 2006-07 All-Rookie Second Team Marcus Williams is the New Jersey Nets rookie
+      (Connecticut, drafted 2006, id 200766). The feed files it under the other Marcus
+      Williams (Arizona, id 201173), who first played in 2007-08.

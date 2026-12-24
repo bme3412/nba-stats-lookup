@@ -1,4 +1,4 @@
-.PHONY: etl download build nightly test validate metrics pages ask api web evals deploy-data publish
+.PHONY: etl download build awards nightly test validate metrics pages ask api web evals deploy-data publish
 
 etl: download build
 
@@ -7,6 +7,9 @@ download:
 
 build:
 	uv run python -m src.etl.load
+
+awards:
+	uv run python -m src.etl.awards
 
 nightly:
 	uv run python -m src.etl.nightly

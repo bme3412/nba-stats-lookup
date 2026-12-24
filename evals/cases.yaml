@@ -1,4 +1,4 @@
-# Phase 4 eval set for the SQL agent (src/agent). 41 questions.
+# Phase 4 eval set for the SQL agent (src/agent). 47 questions.
 #
 # Each case: id, question, tags (tags[0] = category), reference_sql, check.
 # reference_sql may use the same metric macros as the agent ({{offensive_rating}} ...); it is
@@ -410,3 +410,62 @@ cases:
   check:
     type: decline
     pattern: "1996-97|(start|begin)s? (in|with|at)|(n't|not) (cover|go back|includ|availab|have)|before (the|this)"
+
+# ---------------------------------------------------------------- awards and bio (players)
+- id: award_youngest_all_nba
+  question: Which 20 year old made an all-nba team
+  tags: [awards, real-question]   # asked on the live site 2026-12-21, declined before awards
+  reference_sql: |
+    SELECT p.player_name, a.season, a.all_team_number
+    FROM awards a JOIN players p USING (player_id)
+    WHERE a.award = 'All-NBA'
+      AND extract(year FROM age(make_date(CAST(left(a.season, 4) AS INT) + 1, 2, 1),
+                                p.birthdate)) <= 20
+    ORDER BY a.season
+  check: {type: rows, columns: [player_name, season], ordered: false}
+
+- id: award_mvps_2010s
+  question: List every MVP from 2010-11 through 2019-20.
+  tags: [awards]
+  reference_sql: |
+    SELECT a.season, p.player_name FROM awards a JOIN players p USING (player_id)
+    WHERE a.award = 'NBA Most Valuable Player' AND a.season BETWEEN '2010-11' AND '2019-20'
+    ORDER BY a.season
+  check: {type: rows, columns: [season, player_name], ordered: true}
+
+- id: award_jokic_all_nba_first
+  question: How many times has Nikola Jokić made All-NBA First Team?
+  tags: [awards]
+  reference_sql: |
+    SELECT count(*) AS first_teams FROM awards a JOIN players p USING (player_id)
+    WHERE a.award = 'All-NBA' AND a.all_team_number = 1
+      AND strip_accents(p.player_name) ILIKE 'Nikola Jokic'
+  check: {type: value, columns: [first_teams]}
+
+- id: award_most_all_def
+  question: Who has made the most All-Defensive teams since 1996-97?
+  tags: [awards]
+  reference_sql: |
+    SELECT p.player_name, count(*) AS teams FROM awards a JOIN players p USING (player_id)
+    WHERE a.award = 'All-Defensive Team'
+    GROUP BY ALL ORDER BY teams DESC LIMIT 1
+  check: {type: rows, columns: [player_name, teams], ordered: true}
+
+- id: award_dpoy_team_drtg
+  question: What was the defensive rating of each Defensive Player of the Year's team from 2021-22 through 2025-26?
+  tags: [awards, metrics]
+  reference_sql: |
+    SELECT a.season, a.team, {{defensive_rating}} AS drtg
+    FROM awards a JOIN team_possessions t ON t.team = a.team AND t.season = a.season
+    WHERE a.award = 'NBA Defensive Player of the Year'
+      AND a.season BETWEEN '2021-22' AND '2025-26' AND t.season_type = 'Regular Season'
+    GROUP BY ALL ORDER BY a.season
+  check: {type: rows, columns: [season, team, drtg], ordered: true}
+
+- id: decline_mvp_votes
+  question: Who finished second in MVP voting in 2022-23?
+  tags: [decline, awards]
+  reference_sql: null
+  check:
+    type: decline
+    pattern: "(n't|not|no)[^.]{0,80}(vot|ballot|finish|runner)|(vot|ballot|share)[^.]{0,80}(n't|not| no )"

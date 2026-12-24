@@ -99,3 +99,25 @@ def all_players(refresh: bool = False) -> dict:
                   lambda: commonallplayers.CommonAllPlayers(
                       is_only_current_season=0, timeout=60).get_dict(),
                   refresh=refresh)
+
+
+def player_awards(player_id: int, refresh: bool = False) -> dict:
+    """Every award, All-NBA/All-Defensive/All-Rookie team, All-Star selection and monthly or
+    weekly honor of one player (PlayerAwards), cached per player."""
+    from nba_api.stats.endpoints import playerawards
+
+    return cached(API_DIR / "players" / "awards" / f"{player_id}.json",
+                  lambda: playerawards.PlayerAwards(player_id=player_id, timeout=60).get_dict(),
+                  refresh=refresh,
+                  valid=lambda d: d.get("resultSets", [{}])[0].get("name") == "PlayerAwards")
+
+
+def player_info(player_id: int, refresh: bool = False) -> dict:
+    """CommonPlayerInfo for one player (birthdate, height, position, draft), cached per player."""
+    from nba_api.stats.endpoints import commonplayerinfo
+
+    return cached(API_DIR / "players" / "info" / f"{player_id}.json",
+                  lambda: commonplayerinfo.CommonPlayerInfo(player_id=player_id,
+                                                            timeout=60).get_dict(),
+                  refresh=refresh,
+                  valid=lambda d: bool(d.get("resultSets", [{}])[0].get("rowSet")))

@@ -119,7 +119,23 @@ TABLE_NOTES = {
         "Every tricode used since 1996-97, current and historical (SEA, VAN, NJN, CHH, NOH, "
         "NOK, ...): team, team_id, full_name, city, nickname, franchise (today's tricode for "
         "that franchise: SEA -> OKC), first_season, last_season, is_current (today's 30)."),
-    "players": "player_id -> player_name, first/last season seen in the warehouse.",
+    "players": (
+        "player_id -> player_name, first/last season seen in the warehouse, and bio: "
+        "birthdate, height_in (inches), weight_lb, position, country, school, draft_year "
+        "(NULL = undrafted), draft_round, draft_number (overall pick). Bio is NULL for coaches. "
+        "Age in a season (the standard convention, age on February 1 of the season's end "
+        "year): extract(year FROM age(make_date(CAST(left(season, 4) AS INT) + 1, 2, 1), "
+        "birthdate)). Say that convention in the answer; for age on a game day use game_date."),
+    "awards": (
+        "One row per honor per player per season, 1996-97 on (official NBA list): award "
+        "(exact names in get_schema award_names, e.g. 'NBA Most Valuable Player', 'All-NBA', "
+        "'All-Defensive Team', 'All-Rookie Team', 'NBA All-Star', 'NBA Champion', 'NBA Player "
+        "of the Week'), kind (season_award, all_team, all_star, champion, monthly, weekly), "
+        "all_team_number (1/2/3 = First/Second/Third Team for All-NBA, All-Defensive, "
+        "All-Rookie, NBA Cup All-Tournament), team (tricode, NULL if unknown), conference "
+        "(monthly/weekly honors), month / week (date the honor covers). Vote shares, "
+        "finalists and awards before 1996-97 are not available. 'NBA All-Star' = selected "
+        "(including injury replacements, as the NBA lists them). Join players on player_id."),
 }
 
 
@@ -134,6 +150,11 @@ def get_schema(con: duckdb.DuckDBPyConnection) -> dict:
     out["coverage"] = [
         {"season": s, "season_type": st, "games": n, "from": str(a), "to": str(b)}
         for s, st, n, a, b in seasons]
+    try:
+        out["award_names"] = [r[0] for r in con.execute(
+            "SELECT award FROM awards GROUP BY 1 ORDER BY count(*) DESC").fetchall()]
+    except duckdb.Error:
+        out["award_names"] = []
     out["conventions"] = {
         "season": "string like '2025-26' (start year, 2-digit end year). Current: "
                   f"'{CURRENT_SEASON}'.",

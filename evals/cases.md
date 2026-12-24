@@ -1,6 +1,6 @@
-# Eval cases: SQL agent (41)
+# Eval cases: SQL agent (47)
 
-Reference answers are re-run at eval time; the values below are from the warehouse as of 2026-12-17.
+Reference answers are re-run at eval time; the values below are from the warehouse as of 2026-12-17 (awards cases, 42-47: 2026-12-24).
 Grading: the agent's final result table is compared to the reference query's result by values (any column names). Numbers match within max(0.051, 0.5%); team names map to tricodes.
 
 | # | id | category | check | reference answer (today) |
@@ -46,6 +46,12 @@ Grading: the agent's final result table is compared to the reference query's res
 | 39 | `hist_slowest_pace` | history | rows: season, pace | 1998-99, 89.6 |
 | 40 | `hist_kobe_81` | history | value: opponent, pts | TOR, 81 |
 | 41 | `decline_jordan_9596` | decline | decline | should say the data starts in 1996-97 |
+| 42 | `award_youngest_all_nba` | awards | rows: player_name, season | Kobe Bryant 1998-99; LeBron James 2004-05; Luka Dončić 2019-20 |
+| 43 | `award_mvps_2010s` | awards | rows (ordered): season, player_name | Rose, James, James, Durant, Curry, Curry, Westbrook, Harden, Antetokounmpo, Antetokounmpo |
+| 44 | `award_jokic_all_nba_first` | awards | value: first_teams | 6 |
+| 45 | `award_most_all_def` | awards | rows (ordered): player_name, teams | Tim Duncan, 15 |
+| 46 | `award_dpoy_team_drtg` | awards | rows (ordered): season, team, drtg | BOS 107.3; MEM 112.1; MIN 109.6; CLE 112.6; SAS 111.3 |
+| 47 | `decline_mvp_votes` | decline | decline | should say vote results are not available |
 
 ## 1. cur_best_ortg
 
@@ -537,4 +543,75 @@ ORDER BY pts DESC LIMIT 1
 
 ````text
 How many points did Michael Jordan score in the 1995-96 season?
+````
+
+## 42. award_youngest_all_nba
+
+````text
+Which 20 year old made an all-nba team
+````
+
+````sql
+SELECT p.player_name, a.season, a.all_team_number
+FROM awards a JOIN players p USING (player_id)
+WHERE a.award = 'All-NBA'
+  AND extract(year FROM age(make_date(CAST(left(a.season, 4) AS INT) + 1, 2, 1),
+                            p.birthdate)) <= 20
+ORDER BY a.season
+````
+
+## 43. award_mvps_2010s
+
+````text
+List every MVP from 2010-11 through 2019-20.
+````
+
+````sql
+SELECT a.season, p.player_name FROM awards a JOIN players p USING (player_id)
+WHERE a.award = 'NBA Most Valuable Player' AND a.season BETWEEN '2010-11' AND '2019-20'
+ORDER BY a.season
+````
+
+## 44. award_jokic_all_nba_first
+
+````text
+How many times has Nikola Jokić made All-NBA First Team?
+````
+
+````sql
+SELECT count(*) AS first_teams FROM awards a JOIN players p USING (player_id)
+WHERE a.award = 'All-NBA' AND a.all_team_number = 1
+  AND strip_accents(p.player_name) ILIKE 'Nikola Jokic'
+````
+
+## 45. award_most_all_def
+
+````text
+Who has made the most All-Defensive teams since 1996-97?
+````
+
+````sql
+SELECT p.player_name, count(*) AS teams FROM awards a JOIN players p USING (player_id)
+WHERE a.award = 'All-Defensive Team'
+GROUP BY ALL ORDER BY teams DESC LIMIT 1
+````
+
+## 46. award_dpoy_team_drtg
+
+````text
+What was the defensive rating of each Defensive Player of the Year's team from 2021-22 through 2025-26?
+````
+
+````sql
+SELECT a.season, a.team, {{defensive_rating}} AS drtg
+FROM awards a JOIN team_possessions t ON t.team = a.team AND t.season = a.season
+WHERE a.award = 'NBA Defensive Player of the Year'
+  AND a.season BETWEEN '2021-22' AND '2025-26' AND t.season_type = 'Regular Season'
+GROUP BY ALL ORDER BY a.season
+````
+
+## 47. decline_mvp_votes
+
+````text
+Who finished second in MVP voting in 2022-23?
 ````
