@@ -124,8 +124,9 @@ CREATE OR REPLACE TABLE shots (          -- one row per field-goal attempt (from
     after_oreb         BOOLEAN NOT NULL,  -- an offensive rebound came earlier in this possession
     oreb_player_id     BIGINT,            -- who got the latest one (NULL: team rebound / none)
     seconds_since_oreb DOUBLE,            -- clock time from that rebound to this shot
-    shots_since_oreb   INTEGER,           -- 0 = first attempt after that rebound
-    PRIMARY KEY (game_id, action_number)
+    shots_since_oreb   INTEGER            -- 0 = first attempt after that rebound
+    -- unique on (game_id, action_number), checked by load.build_warehouse: no PRIMARY KEY,
+    -- whose index would be about 40% of the warehouse file and is never used by queries
 );
 
 CREATE OR REPLACE TABLE possessions (
@@ -155,8 +156,9 @@ CREATE OR REPLACE TABLE possessions (
     off_score_start     INTEGER NOT NULL,
     def_score_start     INTEGER NOT NULL,
     off_score_end       INTEGER NOT NULL,
-    def_score_end       INTEGER NOT NULL,
-    PRIMARY KEY (game_id, possession_num)
+    def_score_end       INTEGER NOT NULL
+    -- unique on (game_id, possession_num), checked by load.build_warehouse (no PRIMARY KEY:
+    -- see shots)
 );
 
 -- One row per (possession, team): side = 'offense' for the team with the ball, 'defense'

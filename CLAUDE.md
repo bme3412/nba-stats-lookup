@@ -302,6 +302,8 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
 ## Commands
 - `make etl`: download (if missing) and build all seasons. The warehouse is built into a new
   file and swapped in, so a running API does not block it; restart the API afterwards.
+  `possessions` and `shots` have no PRIMARY KEY (the index was ~40% of the file; ~475 MB
+  without it): `build_warehouse` checks their keys are unique instead.
 - `make nightly`: pull new current-season games and rebuild 2026-27
 - `make awards`: fill the awards/bio cache for every player (then rebuild the warehouse)
 - `make pages`: rebuild the question pages into `data/pages/`

@@ -447,6 +447,14 @@ def build_warehouse() -> None:
                 "ORDER BY game_id, action_number")
     con.execute(f"INSERT INTO possessions BY NAME SELECT * FROM {pq('possessions')} "
                 "ORDER BY game_id, possession_num")
+    # The two big tables have no PRIMARY KEY (its index would be ~40% of the file), so check
+    # their keys here instead: a duplicate fails the build, as the constraint would.
+    for table, key in (("shots", "game_id, action_number"),
+                       ("possessions", "game_id, possession_num")):
+        dup = con.execute(f"SELECT {key}, count(*) FROM {table} GROUP BY ALL "
+                          "HAVING count(*) > 1 LIMIT 5").fetchall()
+        if dup:
+            raise ValueError(f"duplicate {table} keys ({key}): {dup}")
 
     try:
         d = api.all_players()["resultSets"][0]
