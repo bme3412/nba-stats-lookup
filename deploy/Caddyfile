@@ -1,6 +1,14 @@
 # HTTPS and routing. SITE_ADDRESS is a hostname that points at the server, e.g. the free
 # sslip.io form 203-0-113-5.sslip.io (no domain needed) or nba.example.com later.
 {$SITE_ADDRESS} {
+	# One address: www.<name> goes to <name>, same path and query. /api is left alone so a page
+	# that was already open on www keeps working.
+	@www {
+		header_regexp www Host ^www\.(.+)$
+		not path /api/*
+	}
+	redir @www https://{re.www.1}{uri} permanent
+
 	# API: no compression and no buffering, so answers stream as they are produced
 	handle /api/* {
 		reverse_proxy api:8000 {
