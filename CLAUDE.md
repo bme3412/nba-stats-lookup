@@ -312,4 +312,5 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
 - `make pages`: rebuild the question pages into `data/pages/`
 - `make api` + `make web`: run the backend and the UI (http://localhost:3000)
 - `make ask Q="..."` (or `make ask` for interactive; follow-ups keep context)
+- `make questions HOST=...`: questions visitors asked on the live site (`ANSWERS=1` adds answers)
 - `uv run pytest`

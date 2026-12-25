@@ -89,6 +89,8 @@ Open `https://203-0-113-5.sslip.io`, enter your code, ask a question.
 
 ## Checking on it
 
+- Questions asked (from the Mac): `make questions HOST=root@203.0.113.5`; `ANSWERS=1` adds the
+  answers, `N=200` shows more than the last 50.
 - Usage today: `tail -n 50 /opt/nba-stats/deploy/state/usage.jsonl`
 - Logs: `docker compose logs --tail 100 api`
 - Health: `curl https://203-0-113-5.sslip.io/api/health`

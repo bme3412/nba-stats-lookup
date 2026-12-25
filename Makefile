@@ -1,4 +1,4 @@
-.PHONY: etl download build awards nightly test validate metrics pages ask api web evals deploy-data publish
+.PHONY: etl download build awards nightly test validate metrics pages ask api web evals deploy-data publish questions
 
 etl: download build
 
@@ -50,3 +50,7 @@ deploy-data:
 
 # Nightly update and question pages here, then upload: make publish HOST=root@203.0.113.5
 publish: nightly pages deploy-data
+
+# Questions visitors asked on the live site: make questions HOST=root@203.0.113.5 [N=50] [ANSWERS=1]
+questions:
+	@N="$(N)" ANSWERS="$(ANSWERS)" deploy/questions.sh $(HOST)
