@@ -17,6 +17,8 @@ services:
       dockerfile: deploy/Dockerfile.web
       args:
         CF_BEACON_TOKEN: ${CF_BEACON_TOKEN:-}   # baked into the page at build time
+        POSTHOG_KEY: ${POSTHOG_KEY:-}           # same
+        POSTHOG_HOST: ${POSTHOG_HOST:-}
     environment:
       API_INTERNAL_URL: http://api:8000        # server-side reads of /api/pages (question pages)
     restart: unless-stopped

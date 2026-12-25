@@ -46,6 +46,10 @@ In `.env`:
 - `CF_BEACON_TOKEN` (optional): Cloudflare Web Analytics, cookieless page views. In the
   Cloudflare dashboard, Web Analytics > Add a site > enter the hostname, copy the token from the
   snippet. It is baked in at build time: `docker compose up -d --build web` after changing it.
+- `POSTHOG_KEY` (optional): PostHog visitors, page views, referrers and question events (list in
+  `web/src/app/analytics.ts`; question text is never sent). Turn on cookieless mode in the PostHog
+  project's settings first, or it discards every event. Baked in at build time like the token
+  above. EU projects also need `POSTHOG_HOST=https://eu.i.posthog.com`.
 
 ## 3. Upload the warehouse (on your Mac)
 

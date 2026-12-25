@@ -59,6 +59,7 @@ async function detail(r: Response): Promise<string> {
 
 export type MetricDef = { name: string; label: string; definition: string; caveat?: string | null };
 
+import type { FailReason } from "./analytics";
 import type { ShotChartData } from "./shotchart";
 
 export type Answer = {
@@ -136,7 +137,7 @@ type Handlers = {
   onSession: (id: string) => void;
   onStep: (label: string) => void;
   onAnswer: (a: Answer) => void;
-  onError: (message: string) => void;
+  onError: (message: string, reason: FailReason) => void;
 };
 
 /** POST /api/ask/stream and dispatch its Server-Sent Events. */
@@ -156,20 +157,20 @@ export async function askStream(
       signal,
     });
   } catch {
-    h.onError(`Can't reach the API at ${API_URL}. Is it running? (make api)`);
+    h.onError(`Can't reach the API at ${API_URL}. Is it running? (make api)`, "network");
     return;
   }
   if (r.status === 401) {
-    h.onError("Your access code wasn't accepted. Reload the page to enter it again.");
+    h.onError("Your access code wasn't accepted. Reload the page to enter it again.", "access");
     return;
   }
   if (r.status === 429) {
-    h.onError(await detail(r)); // the daily limit message from the API
+    h.onError(await detail(r), "limit"); // the daily limit message from the API
     return;
   }
   if (!r.ok || !r.body) {
     const d = await detail(r);
-    h.onError(`API error ${r.status}${d ? `: ${d.slice(0, 300)}` : ""}`);
+    h.onError(`API error ${r.status}${d ? `: ${d.slice(0, 300)}` : ""}`, "server");
     return;
   }
 
@@ -199,9 +200,9 @@ export async function askStream(
         h.onAnswer(payload);
       } else if (event === "error") {
         finished = true;
-        h.onError(payload.message);
+        h.onError(payload.message, "server");
       }
     }
   }
-  if (!finished) h.onError("The connection closed before an answer arrived.");
+  if (!finished) h.onError("The connection closed before an answer arrived.", "network");
 }

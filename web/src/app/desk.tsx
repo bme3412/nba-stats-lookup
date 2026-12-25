@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import {
   AccessError, Answer, Mention, Meta, SIGIL, askStream, getAccess, getMeta, resetSession, setCode,
 } from "./api";
+import { FailReason, track } from "./analytics";
 import Composer from "./composer";
 import AnswerChart from "./chart";
 import ShotChart from "./shotchart";
@@ -560,7 +561,7 @@ export default function Desk({ questions = [] }: { questions?: QuestionLink[] })
     setTurns((ts) => ts.map((t) => (t.id === id ? f(t) : t)));
   }
 
-  async function ask(q: string, mentions: Mention[] = []) {
+  async function ask(q: string, mentions: Mention[] = [], source: "typed" | "example" = "typed") {
     const question = q.trim();
     if (!question || busy) return;
     const id = nextId.current++;
@@ -568,6 +569,10 @@ export default function Desk({ questions = [] }: { questions?: QuestionLink[] })
     setNow(startedAt);
     setTurns((ts) => [...ts, { id, question, mentions, startedAt, steps: [], status: "pending" }]);
     setDraft("");
+    track("question_asked", { source, follow_up: turns.length > 0, tags: mentions.length });
+    const seconds = () => Math.round((stamp() - startedAt) / 1000);
+    const failed = (reason: FailReason) =>
+      reason === "limit" ? track("limit_reached", {}) : track("answer_failed", { reason, seconds: seconds() });
     const ctl = new AbortController();
     abort.current = ctl;
     await askStream(
@@ -578,15 +583,20 @@ export default function Desk({ questions = [] }: { questions?: QuestionLink[] })
         onStep: (label) => patch(id, (t) => ({ ...t, steps: [...t.steps, { label, at: stamp() }] })),
         onAnswer: (a) => {
           patch(id, (t) => ({ ...t, status: "done", answer: a, finishedAt: stamp() }));
+          track("answer_shown", { seconds: seconds(), rows: a.rows.length, shot_chart: !!a.shot_chart });
           getAccess().then((x) => setRemaining(x.remaining_today), () => undefined);
         },
-        onError: (message) =>
-          patch(id, (t) => ({ ...t, status: "error", error: message, finishedAt: stamp() })),
+        onError: (message, reason) => {
+          patch(id, (t) => ({ ...t, status: "error", error: message, finishedAt: stamp() }));
+          failed(reason);
+        },
       },
       ctl.signal,
       mentions,
     ).catch((e: Error) => {
-      if (e.name !== "AbortError") patch(id, (t) => ({ ...t, status: "error", error: e.message }));
+      if (e.name === "AbortError") return;
+      patch(id, (t) => ({ ...t, status: "error", error: e.message }));
+      failed("network");
     });
     input.current?.focus();
   }
@@ -673,7 +683,7 @@ export default function Desk({ questions = [] }: { questions?: QuestionLink[] })
             {composer}
             <div className={s.examples}>
               {EXAMPLES.map((q) => (
-                <button key={q.text} type="button" onClick={() => ask(q.text, q.mentions)}>
+                <button key={q.text} type="button" onClick={() => ask(q.text, q.mentions, "example")}>
                   <span>
                     <Tagged text={q.text} mentions={q.mentions} />
                   </span>

@@ -283,6 +283,9 @@ metric-vs-box gaps stay under 0.1 for all 922 team-seasons. One logged game was 
   `deploy/nightly_publish.sh` (`make publish`) at 08:00; log `~/Library/Logs/nba-stats-nightly.log`.
 - Analytics: Cloudflare Web Analytics beacon in `web/src/app/layout.tsx`, only when
   `CF_BEACON_TOKEN` is set in deploy/.env (a build arg of the web image). No cookies, no CSP to update.
+- PostHog (`web/src/app/analytics.ts`, started by `web/src/instrumentation-client.ts`), only when
+  `POSTHOG_KEY` is set in deploy/.env (build arg). Cookieless; page views plus `question_asked`,
+  `answer_shown`, `answer_failed`, `limit_reached`. Never send question or answer text to it.
 
 ## Layout
 - `src/etl/`: `download.py` (nba_data bulk), `nba_api_client.py` (cached/paced nba_api),
